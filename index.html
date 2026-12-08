@@ -226,7 +226,7 @@
 
     // 3. 客製化＋熱氣符號＋LineID（再往下 +14 點：98 -> 112）
     const line3 = `${item.temp} ${item.flavor}`;
-    ctx.font = 'bold 17px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+    ctx.font = 'bold 20px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
     ctx.fillText(line3, X, 112);
     let rx = X + ctx.measureText(line3).width + 5;
     if (item.temp === '熱') {
