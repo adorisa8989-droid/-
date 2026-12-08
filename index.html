@@ -59,8 +59,12 @@
     .btn-blue { background: #2563eb; color: #fff; }
     .btn-green { background: #059669; color: #fff; }
     .btn-light {
-      padding: 9px 12px; border: none; border-radius: 10px;
-      background: #e2e8f0; color: #0f172a; font-size: 13px; font-weight: 700; cursor: pointer;
+      padding: 8px 10px; border: none; border-radius: 10px;
+      background: #e2e8f0; color: #0f172a; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .btn-warn {
+      padding: 8px 10px; border: none; border-radius: 10px;
+      background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700; cursor: pointer;
     }
     .cat-bar {
       display: grid;
@@ -80,6 +84,7 @@
       display: flex; justify-content: space-between; align-items: center; cursor: pointer;
     }
     .item-btn.active { border-color: #2563eb; background: #eff6ff; }
+    .item-btn.soldout { opacity: 0.55; background: #f1f5f9; border-style: dashed; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .choice {
       padding: 11px 8px; border: 2px solid #cbd5e1; border-radius: 10px;
@@ -106,7 +111,7 @@
     .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
     .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; }
     .inv-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
       padding: 8px 0; border-bottom: 1px dashed #cbd5e1; font-size: 13px;
     }
     .st-pill { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
@@ -183,12 +188,12 @@
     <div style="font-size:22px;font-weight:900;color:#059669;margin:12px 0;">
       合計：<span id="qMoney">$0</span>
     </div>
-    <button type="button" class="btn btn-green" id="btnPrint">結帳並連續列印＋同步試算表</button>
+    <button type="button" class="btn btn-green" id="btnPrint">結帳並同步試算表（測試模式）</button>
   </div>
 
   <div class="card">
     <div class="top">
-      <div class="title" style="margin:0;">6. 後台財務報表與原料庫存</div>
+      <div class="title" style="margin:0;">6. 後台財務報表、庫存與上下架</div>
       <div style="display:flex;gap:6px;">
         <button type="button" class="btn-light" id="btnRefreshSheet">重新整理</button>
         <button type="button" class="btn-light" id="btnLockToggle">解鎖後台</button>
@@ -197,7 +202,7 @@
 
     <div id="lockedView" class="lock-box">
       <div style="font-weight:700;margin-bottom:8px;">🔒 後台報表與原料管理已上鎖</div>
-      <div style="font-size:12px;color:#64748b;margin-bottom:10px;">查看營收、庫存或下架原料需輸入後台密碼。</div>
+      <div style="font-size:12px;color:#64748b;margin-bottom:10px;">查看營收、庫存歸零或上下架需輸入後台密碼。</div>
       <button type="button" class="btn-light" id="btnUnlockNow">輸入密碼解鎖</button>
     </div>
 
@@ -214,8 +219,11 @@
       </div>
       <div id="repByItem" style="font-size:12px;color:#334155;margin-bottom:10px;">尚未載入商品統計</div>
 
-      <div class="title">12 種原料庫存（單位：份）與上下架</div>
+      <div class="title">12 種原料庫存（單位：份）— 歸零與上下架</div>
       <div id="invBox" style="font-size:13px;color:#64748b;">尚未載入庫存表</div>
+
+      <div class="title">10 項商品上下架</div>
+      <div id="drinkStatusBox" style="font-size:13px;color:#64748b;">尚未載入商品狀態</div>
     </div>
   </div>
 
@@ -227,10 +235,12 @@
 
 <script>
 (function() {
-  // 可自行修改進站密碼與後台密碼
   const POS_ACCESS_PIN = '8888';
   const ADMIN_PIN = '1234';
-  const SHEET_API_URL = 'https://script.google.com/u/0/home/projects/16j9VnKPV8FV0EXIwVhmjIL2PQBuQW2zqkCMhJKHLLN7cuQmnBL2oNiee/edit';
+  const SHEET_API_URL = '請貼上你的_APPS_SCRIPT_網址';
+
+  // 測試階段設為 false：沒連藍牙也會先同步試算表；測試完要改回「先印完再同步」可改成 true
+  const REQUIRE_BT_BEFORE_SYNC = false;
 
   const LOGO_SRC = './logo.png';
   const LINE_LINE = '自取LineID:@rxq0749t';
@@ -275,7 +285,11 @@
   let btDevice = null;
   let btChar = null;
   let isAdminUnlocked = false;
-  let sheetData = { totalRev: 0, totalCups: 0, byItem: {}, inventory: [] };
+  let sheetData = { totalRev: 0, totalCups: 0, byItem: {}, inventory: [], drinkStatus: {} };
+
+  function isDrinkOff(name) {
+    return (sheetData.drinkStatus && sheetData.drinkStatus[name]) === '下架';
+  }
 
   function syncGateView() {
     const unlocked = sessionStorage.getItem('pos_gate_ok') === '1';
@@ -415,7 +429,7 @@
 
     const itemsArr = Object.entries(sheetData.byItem || {});
     document.getElementById('repByItem').innerHTML = itemsArr.length
-      ? '<strong>商品銷售統計：</strong>' + itemsArr.map(([k, v]) => `${k}（${v.cups}杯 / $${v.amount}）`).join('、')
+      ? '<strong>商品銷售列表：</strong>' + itemsArr.map(([k, v]) => `${k}（${v.cups}杯 / $${v.amount}）`).join('、')
       : '尚未有銷售統計資料';
 
     const invList = sheetData.inventory || [];
@@ -425,14 +439,30 @@
           return `
             <div class="inv-row">
               <div>
-                <strong>${row.name}</strong>：剩餘 <strong>${row.stock}</strong> ${row.unit || '份'}（安全 ${row.safe}）
+                <strong>${row.name}</strong>：剩餘 <strong>${row.stock}</strong> ${row.unit || '份'}
                 <span class="st-pill ${isOff ? 'st-off' : 'st-on'}">${row.status || '上架'}</span>
               </div>
-              <button type="button" class="btn-light" data-toggle-mat="${row.name}">${isOff ? '恢復上架' : '下架原料'}</button>
+              <div style="display:flex;gap:4px;">
+                <button type="button" class="btn-warn" data-zero-mat="${row.name}">歸零</button>
+                <button type="button" class="btn-light" data-toggle-mat="${row.name}">${isOff ? '上架' : '下架'}</button>
+              </div>
             </div>
           `;
         }).join('')
-      : '<div style="color:#64748b;">尚未載入庫存表，請先設定試算表網址並按重新整理</div>';
+      : '<div style="color:#64748b;">尚未載入庫存表</div>';
+
+    document.getElementById('drinkStatusBox').innerHTML = MENU.map(m => {
+      const off = isDrinkOff(m.name);
+      return `
+        <div class="inv-row">
+          <div>
+            <strong>${m.name}</strong>（$${m.price}）
+            <span class="st-pill ${off ? 'st-off' : 'st-on'}">${off ? '已下架' : '上架中'}</span>
+          </div>
+          <button type="button" class="btn-light" data-toggle-drink="${m.name}">${off ? '恢復上架' : '下架商品'}</button>
+        </div>
+      `;
+    }).join('');
   }
 
   function renderUI() {
@@ -441,9 +471,10 @@
     ).join('');
 
     const visibleMenu = activeCat === '全部' ? MENU : MENU.filter(m => m.cat === activeCat);
-    document.getElementById('menuBox').innerHTML = visibleMenu.map(m =>
-      `<button type="button" class="item-btn ${drink.id === m.id ? 'active' : ''}" data-drink="${m.id}"><span>${m.name}</span><span>$${m.price}</span></button>`
-    ).join('');
+    document.getElementById('menuBox').innerHTML = visibleMenu.map(m => {
+      const off = isDrinkOff(m.name);
+      return `<button type="button" class="item-btn ${drink.id === m.id ? 'active' : ''} ${off ? 'soldout' : ''}" data-drink="${m.id}"><span>${m.name}${off ? '（已下架）' : ''}</span><span>$${m.price}</span></button>`;
+    }).join('');
 
     document.getElementById('tempBox').innerHTML = drink.temps.map(t =>
       `<button type="button" class="choice ${temp === t ? 'active' : ''}" data-temp="${t}">${t}</button>`
@@ -455,7 +486,12 @@
 
     document.getElementById('qtyText').textContent = qty;
     const unit = drink.price + flavor.extra;
-    document.getElementById('singleTotal').textContent = `$${unit * qty}`;
+    const addBtn = document.getElementById('btnAdd');
+    const curOff = isDrinkOff(drink.name);
+    addBtn.disabled = curOff;
+    addBtn.innerHTML = curOff
+      ? `此商品已下架（<span id="singleTotal">$${unit * qty}</span>）`
+      : `加入清單（<span id="singleTotal">$${unit * qty}</span>）`;
 
     document.getElementById('qCount').textContent = queue.length;
     document.getElementById('qMoney').textContent = '$' + queue.reduce((s, x) => s + x.unitPrice, 0);
@@ -480,8 +516,8 @@
       const json = await res.json();
       if (json.ok) {
         sheetData = json;
-        renderAdminSection();
-        log('已更新試算表報表與 12 種原料庫存');
+        renderUI();
+        log('已更新報表、12 種原料庫存與商品上下架狀態');
       }
     } catch (err) {
       log('讀取試算表失敗：' + err.message);
@@ -489,7 +525,10 @@
   }
 
   async function pushOrderToSheet(batch) {
-    if (!SHEET_API_URL || SHEET_API_URL.startsWith('請貼上')) return;
+    if (!SHEET_API_URL || SHEET_API_URL.startsWith('請貼上')) {
+      log('⚠️ 未設定 SHEET_API_URL，無法寫入試算表');
+      return;
+    }
     const tStr = nowStr();
     const map = new Map();
     for (const it of batch) {
@@ -506,7 +545,7 @@
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'recordOrder', items })
     });
-    log('已傳送購買紀錄與原料扣減至試算表');
+    log('✅ 已同步購買紀錄與原料扣減至試算表');
     setTimeout(fetchSheetSummary, 1200);
   }
 
@@ -524,9 +563,7 @@
     }
   };
 
-  document.getElementById('btnRefreshSheet').onclick = async () => {
-    if (ensureUnlocked()) await fetchSheetSummary();
-  };
+  document.getElementById('btnRefreshSheet').onclick = fetchSheetSummary;
 
   document.addEventListener('click', async function(e) {
     const cBtn = e.target.closest('[data-cat]');
@@ -562,25 +599,41 @@
     const delBtn = e.target.closest('[data-del]');
     if (delBtn) { queue.splice(Number(delBtn.dataset.del), 1); renderUI(); return; }
 
+    const zeroBtn = e.target.closest('[data-zero-mat]');
+    if (zeroBtn) {
+      if (!ensureUnlocked()) return;
+      const matName = zeroBtn.dataset.zeroMat;
+      const res = await fetch(`${SHEET_API_URL}?action=zeroStock&mat=${encodeURIComponent(matName)}&pin=${encodeURIComponent(ADMIN_PIN)}`);
+      const j = await res.json();
+      if (j.ok) {
+        log(`原料「${matName}」庫存已歸零`);
+        await fetchSheetSummary();
+      }
+      return;
+    }
+
     const matBtn = e.target.closest('[data-toggle-mat]');
     if (matBtn) {
       if (!ensureUnlocked()) return;
-      if (!SHEET_API_URL || SHEET_API_URL.startsWith('請貼上')) {
-        alert('請先設定 SHEET_API_URL');
-        return;
-      }
       const matName = matBtn.dataset.toggleMat;
-      try {
-        const res = await fetch(`${SHEET_API_URL}?action=toggleOutOfStock&mat=${encodeURIComponent(matName)}&pin=${encodeURIComponent(ADMIN_PIN)}`);
-        const j = await res.json();
-        if (j.ok) {
-          log(`原料「${matName}」狀態已切換為：${j.status}`);
-          await fetchSheetSummary();
-        } else {
-          alert(j.error || '更新失敗');
-        }
-      } catch (err) {
-        log('切換原料狀態失敗：' + err.message);
+      const res = await fetch(`${SHEET_API_URL}?action=toggleOutOfStock&mat=${encodeURIComponent(matName)}&pin=${encodeURIComponent(ADMIN_PIN)}`);
+      const j = await res.json();
+      if (j.ok) {
+        log(`原料「${matName}」已設為：${j.status}`);
+        await fetchSheetSummary();
+      }
+      return;
+    }
+
+    const drkBtn = e.target.closest('[data-toggle-drink]');
+    if (drkBtn) {
+      if (!ensureUnlocked()) return;
+      const drinkName = drkBtn.dataset.toggleDrink;
+      const res = await fetch(`${SHEET_API_URL}?action=toggleDrinkStatus&drink=${encodeURIComponent(drinkName)}&pin=${encodeURIComponent(ADMIN_PIN)}`);
+      const j = await res.json();
+      if (j.ok) {
+        log(`商品「${drinkName}」已設為：${j.status}`);
+        await fetchSheetSummary();
       }
     }
   });
@@ -589,6 +642,10 @@
   document.getElementById('btnPlus').onclick = () => { qty += 1; renderUI(); };
 
   document.getElementById('btnAdd').onclick = () => {
+    if (isDrinkOff(drink.name)) {
+      alert('此商品目前已下架');
+      return;
+    }
     const unitPrice = drink.price + flavor.extra;
     for (let i = 0; i < qty; i++) {
       queue.push({ name: drink.name, temp, flavor: flavor.label, unitPrice });
@@ -681,21 +738,28 @@
   document.getElementById('btnPrint').onclick = async () => {
     if (busy) return;
     if (!queue.length) { alert('請先加入貼紙到清單'); return; }
-    if (!btChar) { alert('請先按「1. 連線 XP-246B 藍牙」'); return; }
+    if (REQUIRE_BT_BEFORE_SYNC && !btChar) {
+      alert('請先按「1. 連線 XP-246B 藍牙」');
+      return;
+    }
     busy = true;
     const batch = [...queue];
     queue = [];
     renderUI();
     try {
-      for (let i = 0; i < batch.length; i++) {
-        log(`列印中 (${i + 1}/${batch.length}) ${batch[i].name}/自取`);
-        await printOne(batch[i], `(${i + 1}/${batch.length})`);
-        if (i < batch.length - 1) await new Promise(r => setTimeout(r, 800));
-      }
-      log('✅ 全部列印完成');
       await pushOrderToSheet(batch);
+      if (btChar) {
+        for (let i = 0; i < batch.length; i++) {
+          log(`列印中 (${i + 1}/${batch.length}) ${batch[i].name}/自取`);
+          await printOne(batch[i], `(${i + 1}/${batch.length})`);
+          if (i < batch.length - 1) await new Promise(r => setTimeout(r, 800));
+        }
+        log('✅ 全部列印完成');
+      } else {
+        log('ℹ️ 測試模式：印表機未連線，已略過列印並完成試算表同步');
+      }
     } catch (err) {
-      log('列印中斷：' + err.message);
+      log('處理中斷：' + err.message);
     } finally {
       busy = false;
     }
@@ -703,6 +767,7 @@
 
   renderUI();
   syncGateView();
+  fetchSheetSummary();
 })();
 </script>
 </body>
