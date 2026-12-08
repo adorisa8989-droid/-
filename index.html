@@ -87,7 +87,7 @@
     <div class="title" style="margin-top:0;">2. 選品項與客製化</div>
     <div class="list" id="menuBox"></div>
 
-    <div class="title">3. 冷／熱</div>
+    <div class="title">3. 冷❄／熱♨︎</div>
     <div class="grid2" id="tempBox"></div>
 
     <div class="title">4. 甜度／加料</div>
@@ -142,9 +142,9 @@
   };
 
   const MENU = [
-    { id: 'a', name: '真緗咖啡', price: 30, temps: ['冷', '熱'], flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }] },
-    { id: 'b', name: '特濃咖啡', price: 40, temps: ['冷', '熱'], flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }] },
-    { id: 'c', name: '特檸綠咖啡', price: 50, temps: ['冷', '熱'], flavors: [{ label: '無糖 檸檬正常', extra: 0 }, { label: '無糖 加一片檸檬', extra: 10 }] }
+    { id: 'a', name: '真緗咖啡', price: 30, temps: ['冷❄', '熱♨︎'], flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }] },
+    { id: 'b', name: '特濃咖啡', price: 40, temps: ['冷❄', '熱♨︎'], flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }] },
+    { id: 'c', name: '特檸綠咖啡', price: 50, temps: ['冷❄', '熱♨︎'], flavors: [{ label: '無糖 檸檬正常', extra: 0 }, { label: '無糖 加一片檸檬', extra: 10 }] }
   ];
 
   const SERVICES = [
@@ -224,10 +224,10 @@
     ctx.font = 'bold 20px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
     ctx.fillText(`${item.name}/自取`, X, 80);
 
-    // 3. 客製化＋熱氣符號＋LineID（再往下 +14 點：98 -> 112）
+    // 3. 客製化＋熱氣符號＋LineID（再往下 +14 點：98 -> 116）
     const line3 = `${item.temp} ${item.flavor}`;
     ctx.font = 'bold 20px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
-    ctx.fillText(line3, X, 112);
+    ctx.fillText(line3, X, 116);
     let rx = X + ctx.measureText(line3).width + 5;
     if (item.temp === '熱') {
       drawSteam(ctx, rx, 113);
