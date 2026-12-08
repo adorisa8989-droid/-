@@ -220,27 +220,27 @@
       ctx.fillText('朵真緗亞館', X, 12);
     }
 
-    // 2. 品名（往下 +10 點：原 56 -> 66），後方統一加 /自取
+    // 2. 品名（再往下 +14 點：66 -> 80）
     ctx.font = 'bold 20px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
     ctx.fillText(`${item.name}/自取`, X, 80);
 
-    // 3. 客製化＋熱氣符號＋LineID（往下 +10 點：原 88 -> 98）
+    // 3. 客製化＋熱氣符號＋LineID（再往下 +14 點：98 -> 112）
     const line3 = `${item.temp} ${item.flavor}`;
     ctx.font = 'bold 17px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
     ctx.fillText(line3, X, 112);
     let rx = X + ctx.measureText(line3).width + 5;
     if (item.temp === '熱') {
-      drawSteam(ctx, rx, 99);
+      drawSteam(ctx, rx, 113);
       rx += 17;
     }
     ctx.font = 'bold 13px sans-serif';
-    ctx.fillText(LINE_ID, rx, 102);
+    ctx.fillText(LINE_ID, rx, 116);
 
-    // 4. 金額（往下 +10 點：原 122 -> 132）
+    // 4. 金額（再往下 +14 點：132 -> 146）
     ctx.font = 'bold 21px sans-serif';
-    ctx.fillText(`$ ${item.unitPrice}.00   ${label}`, X, 272);
+    ctx.fillText(`$ ${item.unitPrice}.00   ${label}`, X, 146);
 
-    // 5. 日期時間（往下 +10 點：原 154 -> 164）
+    // 5. 日期時間（再往下 +14 點：164 -> 178）
     ctx.font = 'bold 17px sans-serif';
     ctx.fillText(nowStr(), X, 178);
   }
