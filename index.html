@@ -13,7 +13,32 @@
       background: #f1f5f9;
       color: #0f172a;
     }
-    .wrap { max-width: 520px; margin: 0 auto; }
+    .gate-screen {
+      min-height: 85vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .gate-card {
+      width: 100%;
+      max-width: 380px;
+      background: #fff;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+      text-align: center;
+    }
+    .gate-input {
+      width: 100%;
+      padding: 12px 14px;
+      margin: 14px 0 12px;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      font-size: 18px;
+      text-align: center;
+      letter-spacing: 4px;
+    }
+    .wrap { max-width: 520px; margin: 0 auto; display: none; }
     .card {
       background: #fff;
       border-radius: 14px;
@@ -98,11 +123,24 @@
   </style>
 </head>
 <body>
-<div class="wrap">
+<div id="gateScreen" class="gate-screen">
+  <div class="gate-card">
+    <h1 style="margin-bottom:6px;">朵真緗亞館 POS</h1>
+    <div style="font-size:13px;color:#64748b;">請輸入點餐系統密碼後進入</div>
+    <input id="gatePinInput" type="password" inputmode="numeric" class="gate-input" placeholder="輸入密碼">
+    <button type="button" class="btn btn-blue" id="btnGateEnter">解鎖進入系統</button>
+    <div id="gateErr" style="color:#b91c1c;font-size:13px;margin-top:10px;min-height:18px;"></div>
+  </div>
+</div>
+
+<div id="posApp" class="wrap">
   <div class="card">
     <div class="top">
       <h1>朵真緗亞館 POS</h1>
-      <span id="btTag" class="tag off">印表機未連線</span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span id="btTag" class="tag off">印表機未連線</span>
+        <button type="button" class="btn-light" id="btnLockSite">上鎖離開</button>
+      </div>
     </div>
     <button type="button" class="btn btn-blue" id="btnConnect">1. 連線 XP-246B 藍牙</button>
   </div>
@@ -159,7 +197,7 @@
 
     <div id="lockedView" class="lock-box">
       <div style="font-weight:700;margin-bottom:8px;">🔒 後台報表與原料管理已上鎖</div>
-      <div style="font-size:12px;color:#64748b;margin-bottom:10px;">點餐與出單不受影響；查看營收、庫存或下架原料需輸入密碼。</div>
+      <div style="font-size:12px;color:#64748b;margin-bottom:10px;">查看營收、庫存或下架原料需輸入後台密碼。</div>
       <button type="button" class="btn-light" id="btnUnlockNow">輸入密碼解鎖</button>
     </div>
 
@@ -189,8 +227,10 @@
 
 <script>
 (function() {
-  const SHEET_API_URL = '請貼上你的_APPS_SCRIPT_網址';
+  // 進入點餐系統密碼與後台管理密碼（可自行修改）
+  const POS_ACCESS_PIN = '8888';
   const ADMIN_PIN = '1234';
+  const SHEET_API_URL = '請貼上你的_APPS_SCRIPT_網址';
 
   const LOGO_SRC = './logo.png';
   const LINE_LINE = '自取LineID:@rxq0749t';
@@ -236,6 +276,32 @@
   let btChar = null;
   let isAdminUnlocked = false;
   let sheetData = { totalRev: 0, totalCups: 0, byItem: {}, inventory: [] };
+
+  function syncGateView() {
+    const unlocked = sessionStorage.getItem('pos_gate_ok') === '1';
+    document.getElementById('gateScreen').style.display = unlocked ? 'none' : 'flex';
+    document.getElementById('posApp').style.display = unlocked ? 'block' : 'none';
+    if (unlocked) updatePreview();
+  }
+
+  document.getElementById('btnGateEnter').onclick = () => {
+    const val = document.getElementById('gatePinInput').value.trim();
+    if (val === POS_ACCESS_PIN) {
+      sessionStorage.setItem('pos_gate_ok', '1');
+      document.getElementById('gateErr').textContent = '';
+      document.getElementById('gatePinInput').value = '';
+      syncGateView();
+    } else {
+      document.getElementById('gateErr').textContent = '密碼不正確，請再試一次';
+    }
+  };
+
+  document.getElementById('btnLockSite').onclick = () => {
+    sessionStorage.removeItem('pos_gate_ok');
+    isAdminUnlocked = false;
+    renderAdminSection();
+    syncGateView();
+  };
 
   const logoImg = new Image();
   let logoReady = false;
@@ -618,7 +684,7 @@
     try {
       for (let i = 0; i < batch.length; i++) {
         log(`列印中 (${i + 1}/${batch.length}) ${batch[i].name}/自取`);
-        await printOne(batch[i], `(${i + 1}/${batch[i].length || batch.length})`);
+        await printOne(batch[i], `(${i + 1}/${batch.length})`);
         if (i < batch.length - 1) await new Promise(r => setTimeout(r, 800));
       }
       log('✅ 全部列印完成');
@@ -631,6 +697,7 @@
   };
 
   renderUI();
+  syncGateView();
 })();
 </script>
 </body>
