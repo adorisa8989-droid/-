@@ -37,6 +37,17 @@
       padding: 10px 12px; border: none; border-radius: 10px;
       background: #e2e8f0; color: #0f172a; font-size: 14px; font-weight: 700; cursor: pointer;
     }
+    .cat-bar {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .cat-btn {
+      padding: 10px 8px; border: 2px solid #cbd5e1; border-radius: 10px;
+      background: #fff; color: #334155; font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+    .cat-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
     .list { display: grid; gap: 8px; }
     .item-btn {
       width: 100%; padding: 14px; border: 2px solid #cbd5e1; border-radius: 12px;
@@ -85,6 +96,7 @@
 
   <div class="card">
     <div class="title" style="margin-top:0;">2. 選品項與客製化</div>
+    <div class="cat-bar" id="catBox"></div>
     <div class="list" id="menuBox"></div>
 
     <div class="title">3. 冷／熱</div>
@@ -141,10 +153,94 @@
     h: 68
   };
 
+  const CATEGORIES = ['全部', '真緗系列', '黑咖啡系列', '無咖啡系列'];
+
   const MENU = [
-    { id: 'a', name: '真緗Coffee', price: 30, temps: ['冷', '熱'], flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }] },
-    { id: 'b', name: '特濃Coffee', price: 40, temps: ['冷', '熱'], flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }] },
-    { id: 'c', name: '特檸綠Coffee', price: 50, temps: ['冷', '熱'], flavors: [{ label: '無糖 檸檬正常', extra: 0 }, { label: '無糖 加一片檸檬', extra: 10 }] }
+    // 【真緗系列】
+    {
+      id: 'cx_1',
+      cat: '真緗系列',
+      name: '真緗Coffee',
+      price: 30,
+      temps: ['冷', '熱'],
+      flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }]
+    },
+    {
+      id: 'cx_2',
+      cat: '真緗系列',
+      name: '特濃Coffee',
+      price: 40,
+      temps: ['冷', '熱'],
+      flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }]
+    },
+    {
+      id: 'cx_3',
+      cat: '真緗系列',
+      name: '緗檸Coffee',
+      price: 40,
+      temps: ['冷', '熱'],
+      flavors: [{ label: '檸檬正常', extra: 0 }, { label: '檸檬加一片', extra: 10 }]
+    },
+    {
+      id: 'cx_4',
+      cat: '真緗系列',
+      name: '特檸綠Coffee',
+      price: 50,
+      temps: ['冷', '熱'],
+      flavors: [{ label: '檸檬正常', extra: 0 }, { label: '檸檬加一片', extra: 10 }]
+    },
+    {
+      id: 'cx_5',
+      cat: '真緗系列',
+      name: '柚緗紅熱Coffee',
+      price: 50,
+      temps: ['熱'],
+      flavors: [{ label: '原液', extra: 0 }]
+    },
+
+    // 【黑咖啡系列】
+    {
+      id: 'bk_1',
+      cat: '黑咖啡系列',
+      name: '黑Coffee',
+      price: 20,
+      temps: ['冷', '熱'],
+      flavors: [{ label: '標準', extra: 0 }]
+    },
+    {
+      id: 'bk_2',
+      cat: '黑咖啡系列',
+      name: '老黑Coffee',
+      price: 25,
+      temps: ['冷', '熱'],
+      flavors: [{ label: '標準', extra: 0 }]
+    },
+    {
+      id: 'bk_3',
+      cat: '黑咖啡系列',
+      name: '特調黑拿鐵Coffee',
+      price: 60,
+      temps: ['熱'],
+      flavors: [{ label: '標準', extra: 0 }]
+    },
+
+    // 【無咖啡系列】
+    {
+      id: 'nc_1',
+      cat: '無咖啡系列',
+      name: '檸紅熱飲',
+      price: 40,
+      temps: ['熱'],
+      flavors: [{ label: '標準', extra: 0 }]
+    },
+    {
+      id: 'nc_2',
+      cat: '無咖啡系列',
+      name: '檸紅冰飲',
+      price: 40,
+      temps: ['冷'],
+      flavors: [{ label: '標準', extra: 0 }]
+    }
   ];
 
   const SERVICES = [
@@ -155,6 +251,7 @@
     'e7810a71-73ae-499d-8c15-faa9aef0c3f2'
   ];
 
+  let activeCat = '全部';
   let drink = MENU[0];
   let temp = MENU[0].temps[0];
   let flavor = MENU[0].flavors[0];
@@ -196,6 +293,10 @@
     return t;
   }
 
+  function formatFlavorText(flLabel) {
+    return flLabel === '標準' ? '' : flLabel;
+  }
+
   function renderSticker(ctx, item, label) {
     const W = 320, H = 240, X = 24;
     ctx.fillStyle = '#fff';
@@ -217,8 +318,9 @@
 
     // 3. 冷❄ / 熱♨︎ ＋ 客製化
     const tempSym = formatTempWithSymbol(item.temp);
+    const flText = formatFlavorText(item.flavor);
     ctx.font = 'bold 18px "Noto Sans TC","PingFang TC","Microsoft JhengHei","Segoe UI Emoji","Apple Color Emoji",sans-serif';
-    ctx.fillText(`${tempSym} ${item.flavor}`, X, 116);
+    ctx.fillText(`${tempSym}${flText ? ' ' + flText : ''}`, X, 116);
 
     // 4. 金額與張數
     ctx.font = 'bold 20px sans-serif';
@@ -248,7 +350,12 @@
   }
 
   function renderUI() {
-    document.getElementById('menuBox').innerHTML = MENU.map(m =>
+    document.getElementById('catBox').innerHTML = CATEGORIES.map(c =>
+      `<button type="button" class="cat-btn ${activeCat === c ? 'active' : ''}" data-cat="${c}">${c}</button>`
+    ).join('');
+
+    const visibleMenu = activeCat === '全部' ? MENU : MENU.filter(m => m.cat === activeCat);
+    document.getElementById('menuBox').innerHTML = visibleMenu.map(m =>
       `<button type="button" class="item-btn ${drink.id === m.id ? 'active' : ''}" data-drink="${m.id}"><span>${m.name}</span><span>$${m.price}</span></button>`
     ).join('');
 
@@ -267,13 +374,30 @@
     document.getElementById('qCount').textContent = queue.length;
     document.getElementById('qMoney').textContent = '$' + queue.reduce((s, x) => s + x.unitPrice, 0);
     document.getElementById('qList').innerHTML = queue.length
-      ? queue.map((x, idx) => `<div class="q-row"><span>#${idx + 1} ${x.name}/自取（${formatTempWithSymbol(x.temp)}／${x.flavor}）$${x.unitPrice}</span><button type="button" class="del" data-del="${idx}">移除</button></div>`).join('')
+      ? queue.map((x, idx) => {
+          const flStr = formatFlavorText(x.flavor);
+          return `<div class="q-row"><span>#${idx + 1} ${x.name}/自取（${formatTempWithSymbol(x.temp)}${flStr ? '／' + flStr : ''}）$${x.unitPrice}</span><button type="button" class="del" data-del="${idx}">移除</button></div>`;
+        }).join('')
       : '<div style="color:#64748b;">目前沒有貼紙</div>';
 
     updatePreview();
   }
 
   document.addEventListener('click', function(e) {
+    const cBtn = e.target.closest('[data-cat]');
+    if (cBtn) {
+      activeCat = cBtn.dataset.cat;
+      const list = activeCat === '全部' ? MENU : MENU.filter(m => m.cat === activeCat);
+      if (list.length && !list.some(m => m.id === drink.id)) {
+        drink = list[0];
+        temp = drink.temps[0];
+        flavor = drink.flavors[0];
+        qty = 1;
+      }
+      renderUI();
+      return;
+    }
+
     const dBtn = e.target.closest('[data-drink]');
     if (dBtn) {
       drink = MENU.find(x => x.id === dBtn.dataset.drink) || MENU[0];
@@ -283,10 +407,13 @@
       renderUI();
       return;
     }
+
     const tBtn = e.target.closest('[data-temp]');
     if (tBtn) { temp = tBtn.dataset.temp; renderUI(); return; }
+
     const flBtn = e.target.closest('[data-flavor]');
     if (flBtn) { flavor = drink.flavors[Number(flBtn.dataset.flavor)] || drink.flavors[0]; renderUI(); return; }
+
     const delBtn = e.target.closest('[data-del]');
     if (delBtn) { queue.splice(Number(delBtn.dataset.del), 1); renderUI(); }
   });
