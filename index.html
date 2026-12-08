@@ -4,9 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>朵真緗亞館 POS</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; }
     body {
@@ -48,7 +45,6 @@
     }
     .item-btn.active { border-color: #2563eb; background: #eff6ff; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
     .choice {
       padding: 11px 8px; border: 2px solid #cbd5e1; border-radius: 10px;
       background: #fff; color: #0f172a; font-size: 14px; font-weight: 700; cursor: pointer;
@@ -85,8 +81,6 @@
       <span id="btTag" class="tag off">印表機未連線</span>
     </div>
     <button type="button" class="btn btn-blue" id="btnConnect">1. 連線 XP-246B 藍牙</button>
-    <div class="title">店名字型選擇</div>
-    <div class="grid3" id="fontBox"></div>
   </div>
 
   <div class="card">
@@ -137,36 +131,16 @@
 
 <script>
 (function() {
-  const SHOP_NAME = '朵真緗亞館';
+  // 放在 GitHub 同資料夾的店名圖檔路徑（若用 jpg 請改為 './logo.jpg'）
+  const LOGO_SRC = './logo.png';
   const LINE_ID = 'LineID:@rxq0749t';
 
-  // 字型清單（可點選切換比較）
-  const FONTS = [
-    {
-      id: 'wenkai',
-      name: '文楷手寫感',
-      title: '700 30px "LXGW WenKai TC", "DFKai-SB", "BiauKai", cursive',
-      body: 'bold 21px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif'
-    },
-    {
-      id: 'gothic',
-      name: '粗黑體',
-      title: '900 30px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif',
-      body: 'bold 21px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif'
-    },
-    {
-      id: 'serif',
-      name: '明體風格',
-      title: '900 30px "Noto Serif TC", "PMingLiU", "MingLiU", serif',
-      body: 'bold 21px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif'
-    }
-  ];
-
-  // 排版參數集中在這邊，方便你直接看數字微調
-  const LAYOUT = {
-    leftX: 20,           // 整體往右起點（越大越往右）
-    shopSpacing: 8,      // 「朵真緗亞館」每個字之間額外加寬的間距（越大越寬）
-    heightScaleY: 1.15   // 字體高度倍率（1.0 為正常，1.15 為拉高 15%）
+  // 店名圖片在 320x240 畫布上的位置與大小（可依實際圖檔調整）
+  const LOGO_BOX = {
+    x: 24,
+    y: 6,
+    w: 240,
+    h: 42
   };
 
   const MENU = [
@@ -183,7 +157,6 @@
     'e7810a71-73ae-499d-8c15-faa9aef0c3f2'
   ];
 
-  let font = FONTS[0];
   let drink = MENU[0];
   let temp = MENU[0].temps[0];
   let flavor = MENU[0].flavors[0];
@@ -192,6 +165,20 @@
   let busy = false;
   let btDevice = null;
   let btChar = null;
+
+  const logoImg = new Image();
+  let logoReady = false;
+  logoImg.onload = () => {
+    logoReady = true;
+    log('店名圖片已載入：' + LOGO_SRC);
+    renderUI();
+  };
+  logoImg.onerror = () => {
+    logoReady = false;
+    log('找不到店名圖片（' + LOGO_SRC + '），請確認已上傳至 GitHub 同資料夾');
+    renderUI();
+  };
+  logoImg.src = LOGO_SRC;
 
   function log(msg) {
     const el = document.getElementById('logBox');
@@ -220,52 +207,44 @@
     ctx.restore();
   }
 
-  // 逐字繪製並支援高度拉伸，讓字距寬、字體高且清楚
-  function drawSpacedText(ctx, text, startX, y, fontStr, letterGap, scaleY) {
-    ctx.save();
-    ctx.font = fontStr;
-    ctx.textBaseline = 'top';
-    ctx.translate(startX, y);
-    ctx.scale(1, scaleY);
-    let cursorX = 0;
-    for (const ch of text) {
-      ctx.fillText(ch, cursorX, 0);
-      cursorX += ctx.measureText(ch).width + letterGap;
-    }
-    ctx.restore();
-    return cursorX;
-  }
-
   function renderSticker(ctx, item, label) {
-    const W = 320, H = 240;
-    const X = LAYOUT.leftX;
-    const SY = LAYOUT.heightScaleY;
-
+    const W = 320, H = 240, X = 24;
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#000';
+    ctx.textBaseline = 'top';
 
-    // 1. 店名「朵真緗亞館」：逐字加寬間距＋高度微拉長
-    drawSpacedText(ctx, SHOP_NAME, X, 6, font.title, LAYOUT.shopSpacing, SY);
+    // 1. 貼上固定的店名圖片
+    if (logoReady) {
+      ctx.drawImage(logoImg, LOGO_BOX.x, LOGO_BOX.y, LOGO_BOX.w, LOGO_BOX.h);
+    } else {
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText('朵真緗亞館', X, 12);
+    }
 
-    // 2. 品名加大（22px）＋高度拉長
-    drawSpacedText(ctx, item.name, X, 52, 'bold 22px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif', 2, SY);
+    // 2. 品名
+    ctx.font = 'bold 21px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+    ctx.fillText(item.name, X, 56);
 
-    // 3. 客製化加大（20px）＋熱氣符號＋LineID
+    // 3. 客製化＋熱氣符號＋LineID
     const line3 = `${item.temp} ${item.flavor}`;
-    const usedW = drawSpacedText(ctx, line3, X, 88, 'bold 20px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif', 1, SY);
-    let rx = X + usedW + 4;
+    ctx.font = 'bold 18px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+    ctx.fillText(line3, X, 88);
+    let rx = X + ctx.measureText(line3).width + 5;
     if (item.temp === '熱') {
       drawSteam(ctx, rx, 89);
       rx += 17;
     }
-    drawSpacedText(ctx, LINE_ID, rx, 92, 'bold 13px sans-serif', 0, 1.05);
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(LINE_ID, rx, 92);
 
-    // 4. 金額加大（22px）
-    drawSpacedText(ctx, `$ ${item.unitPrice}.00  ${label}`, X, 124, 'bold 22px sans-serif', 1, SY);
+    // 4. 金額
+    ctx.font = 'bold 21px sans-serif';
+    ctx.fillText(`$ ${item.unitPrice}.00   ${label}`, X, 122);
 
     // 5. 日期時間
-    drawSpacedText(ctx, nowStr(), X, 158, 'bold 17px sans-serif', 1, 1.05);
+    ctx.font = 'bold 17px sans-serif';
+    ctx.fillText(nowStr(), X, 154);
   }
 
   function updatePreview() {
@@ -283,10 +262,6 @@
   }
 
   function renderUI() {
-    document.getElementById('fontBox').innerHTML = FONTS.map(f =>
-      `<button type="button" class="choice ${font.id === f.id ? 'active' : ''}" data-font="${f.id}">${f.name}</button>`
-    ).join('');
-
     document.getElementById('menuBox').innerHTML = MENU.map(m =>
       `<button type="button" class="item-btn ${drink.id === m.id ? 'active' : ''}" data-drink="${m.id}"><span>${m.name}</span><span>$${m.price}</span></button>`
     ).join('');
@@ -313,9 +288,6 @@
   }
 
   document.addEventListener('click', function(e) {
-    const fBtn = e.target.closest('[data-font]');
-    if (fBtn) { font = FONTS.find(x => x.id === fBtn.dataset.font) || FONTS[0]; renderUI(); return; }
-
     const dBtn = e.target.closest('[data-drink]');
     if (dBtn) {
       drink = MENU.find(x => x.id === dBtn.dataset.drink) || MENU[0];
@@ -325,13 +297,10 @@
       renderUI();
       return;
     }
-
     const tBtn = e.target.closest('[data-temp]');
     if (tBtn) { temp = tBtn.dataset.temp; renderUI(); return; }
-
     const flBtn = e.target.closest('[data-flavor]');
     if (flBtn) { flavor = drink.flavors[Number(flBtn.dataset.flavor)] || drink.flavors[0]; renderUI(); return; }
-
     const delBtn = e.target.closest('[data-del]');
     if (delBtn) { queue.splice(Number(delBtn.dataset.del), 1); renderUI(); }
   });
