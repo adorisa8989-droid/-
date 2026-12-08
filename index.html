@@ -22,7 +22,7 @@
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
     }
     .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
-    h1 { font-size: 62px; margin: 0; }
+    h1 { font-size: 20px; margin: 0; }
     .tag { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .off { background: #fee2e2; color: #991b1b; }
     .on { background: #dcfce7; color: #166534; }
@@ -131,22 +131,20 @@
 
 <script>
 (function() {
-  // 放在 GitHub 同資料夾的店名圖檔路徑（若用 jpg 請改為 './logo.jpg'）
   const LOGO_SRC = './logo.png';
   const LINE_ID = 'LineID:@rxq0749t';
 
-  // 店名圖片在 320x240 畫布上的位置與大小（可依實際圖檔調整）
   const LOGO_BOX = {
     x: 24,
     y: 6,
     w: 260,
-    h: 62
+    h: 68
   };
 
   const MENU = [
-    { id: 'a', name: '真緗咖啡/自取', price: 30, temps: ['冷❄', '熱♨'], flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }] },
-    { id: 'b', name: '特濃咖啡/自取', price: 40, temps: ['冷❄', '熱♨'], flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }] },
-    { id: 'c', name: '特檸綠咖啡/自取', price: 50, temps: ['冷❄', '熱♨'], flavors: [{ label: '無糖 檸檬正常', extra: 0 }, { label: '無糖 加一片檸檬', extra: 10 }] }
+    { id: 'a', name: '真緗咖啡', price: 30, temps: ['冷', '熱'], flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }] },
+    { id: 'b', name: '特濃咖啡', price: 40, temps: ['冷', '熱'], flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }] },
+    { id: 'c', name: '特檸綠咖啡', price: 50, temps: ['冷', '熱'], flavors: [{ label: '無糖 檸檬正常', extra: 0 }, { label: '無糖 加一片檸檬', extra: 10 }] }
   ];
 
   const SERVICES = [
@@ -214,7 +212,7 @@
     ctx.fillStyle = '#000';
     ctx.textBaseline = 'top';
 
-    // 1. 貼上固定的店名圖片
+    // 1. 固定店名圖片
     if (logoReady) {
       ctx.drawImage(logoImg, LOGO_BOX.x, LOGO_BOX.y, LOGO_BOX.w, LOGO_BOX.h);
     } else {
@@ -222,29 +220,29 @@
       ctx.fillText('朵真緗亞館', X, 12);
     }
 
-    // 2. 品名
-    ctx.font = 'bold 21px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
-    ctx.fillText(item.name, X, 56);
+    // 2. 品名（往下 +10 點：原 56 -> 66），後方統一加 /自取
+    ctx.font = 'bold 20px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+    ctx.fillText(`${item.name}/自取`, X, 66);
 
-    // 3. 客製化＋熱氣符號＋LineID
+    // 3. 客製化＋熱氣符號＋LineID（往下 +10 點：原 88 -> 98）
     const line3 = `${item.temp} ${item.flavor}`;
-    ctx.font = 'bold 18px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
-    ctx.fillText(line3, X, 88);
+    ctx.font = 'bold 17px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+    ctx.fillText(line3, X, 98);
     let rx = X + ctx.measureText(line3).width + 5;
     if (item.temp === '熱') {
-      drawSteam(ctx, rx, 89);
+      drawSteam(ctx, rx, 99);
       rx += 17;
     }
     ctx.font = 'bold 13px sans-serif';
-    ctx.fillText(LINE_ID, rx, 92);
+    ctx.fillText(LINE_ID, rx, 102);
 
-    // 4. 金額
+    // 4. 金額（往下 +10 點：原 122 -> 132）
     ctx.font = 'bold 21px sans-serif';
-    ctx.fillText(`$ ${item.unitPrice}.00   ${label}`, X, 122);
+    ctx.fillText(`$ ${item.unitPrice}.00   ${label}`, X, 132);
 
-    // 5. 日期時間
+    // 5. 日期時間（往下 +10 點：原 154 -> 164）
     ctx.font = 'bold 17px sans-serif';
-    ctx.fillText(nowStr(), X, 154);
+    ctx.fillText(nowStr(), X, 164);
   }
 
   function updatePreview() {
@@ -281,7 +279,7 @@
     document.getElementById('qCount').textContent = queue.length;
     document.getElementById('qMoney').textContent = '$' + queue.reduce((s, x) => s + x.unitPrice, 0);
     document.getElementById('qList').innerHTML = queue.length
-      ? queue.map((x, idx) => `<div class="q-row"><span>#${idx + 1} ${x.name}（${x.temp}／${x.flavor}）$${x.unitPrice}</span><button type="button" class="del" data-del="${idx}">移除</button></div>`).join('')
+      ? queue.map((x, idx) => `<div class="q-row"><span>#${idx + 1} ${x.name}/自取（${x.temp}／${x.flavor}）$${x.unitPrice}</span><button type="button" class="del" data-del="${idx}">移除</button></div>`).join('')
       : '<div style="color:#64748b;">目前沒有貼紙</div>';
 
     updatePreview();
@@ -313,7 +311,7 @@
     for (let i = 0; i < qty; i++) {
       queue.push({ name: drink.name, temp, flavor: flavor.label, unitPrice });
     }
-    log(`加入 ${qty} 張「${drink.name}」`);
+    log(`加入 ${qty} 張「${drink.name}/自取」`);
     qty = 1;
     renderUI();
   };
@@ -408,7 +406,7 @@
     renderUI();
     try {
       for (let i = 0; i < batch.length; i++) {
-        log(`列印中 (${i + 1}/${batch.length}) ${batch[i].name}`);
+        log(`列印中 (${i + 1}/${batch.length}) ${batch[i].name}/自取`);
         await printOne(batch[i], `(${i + 1}/${batch.length})`);
         if (i < batch.length - 1) await new Promise(r => setTimeout(r, 800));
       }
