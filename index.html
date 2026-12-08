@@ -13,7 +13,32 @@
       background: #f1f5f9;
       color: #0f172a;
     }
-    .wrap { max-width: 520px; margin: 0 auto; }
+    .gate-screen {
+      min-height: 85vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .gate-card {
+      width: 100%;
+      max-width: 380px;
+      background: #fff;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+      text-align: center;
+    }
+    .gate-input {
+      width: 100%;
+      padding: 12px 14px;
+      margin: 14px 0 12px;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      font-size: 18px;
+      text-align: center;
+      letter-spacing: 4px;
+    }
+    .wrap { max-width: 520px; margin: 0 auto; display: none; }
     .card {
       background: #fff;
       border-radius: 14px;
@@ -34,8 +59,8 @@
     .btn-blue { background: #2563eb; color: #fff; }
     .btn-green { background: #059669; color: #fff; }
     .btn-light {
-      padding: 10px 12px; border: none; border-radius: 10px;
-      background: #e2e8f0; color: #0f172a; font-size: 14px; font-weight: 700; cursor: pointer;
+      padding: 9px 12px; border: none; border-radius: 10px;
+      background: #e2e8f0; color: #0f172a; font-size: 13px; font-weight: 700; cursor: pointer;
     }
     .cat-bar {
       display: grid;
@@ -78,6 +103,19 @@
       border: none; border-radius: 8px; padding: 6px 10px;
       background: #fee2e2; color: #991b1b; font-weight: 700; cursor: pointer;
     }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; }
+    .inv-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 8px 0; border-bottom: 1px dashed #cbd5e1; font-size: 13px;
+    }
+    .st-pill { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .st-on { background: #dcfce7; color: #166534; }
+    .st-off { background: #fee2e2; color: #991b1b; }
+    .lock-box {
+      background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 12px;
+      padding: 14px; text-align: center;
+    }
     .log {
       background: #0f172a; color: #34d399; font-family: monospace; font-size: 12px;
       padding: 10px; border-radius: 10px; max-height: 110px; overflow-y: auto; white-space: pre-wrap;
@@ -85,11 +123,24 @@
   </style>
 </head>
 <body>
-<div class="wrap">
+<div id="gateScreen" class="gate-screen">
+  <div class="gate-card">
+    <h1 style="margin-bottom:6px;">朵真緗亞館 POS</h1>
+    <div style="font-size:13px;color:#64748b;">請輸入點餐系統密碼後進入</div>
+    <input id="gatePinInput" type="password" inputmode="numeric" class="gate-input" placeholder="輸入密碼">
+    <button type="button" class="btn btn-blue" id="btnGateEnter">解鎖進入系統</button>
+    <div id="gateErr" style="color:#b91c1c;font-size:13px;margin-top:10px;min-height:18px;"></div>
+  </div>
+</div>
+
+<div id="posApp" class="wrap">
   <div class="card">
     <div class="top">
       <h1>朵真緗亞館 POS</h1>
-      <span id="btTag" class="tag off">印表機未連線</span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span id="btTag" class="tag off">印表機未連線</span>
+        <button type="button" class="btn-light" id="btnLockSite">上鎖離開</button>
+      </div>
     </div>
     <button type="button" class="btn btn-blue" id="btnConnect">1. 連線 XP-246B 藍牙</button>
   </div>
@@ -132,7 +183,40 @@
     <div style="font-size:22px;font-weight:900;color:#059669;margin:12px 0;">
       合計：<span id="qMoney">$0</span>
     </div>
-    <button type="button" class="btn btn-green" id="btnPrint">結帳並連續列印</button>
+    <button type="button" class="btn btn-green" id="btnPrint">結帳並連續列印＋同步試算表</button>
+  </div>
+
+  <div class="card">
+    <div class="top">
+      <div class="title" style="margin:0;">6. 後台財務報表與原料庫存</div>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn-light" id="btnRefreshSheet">重新整理</button>
+        <button type="button" class="btn-light" id="btnLockToggle">解鎖後台</button>
+      </div>
+    </div>
+
+    <div id="lockedView" class="lock-box">
+      <div style="font-weight:700;margin-bottom:8px;">🔒 後台報表與原料管理已上鎖</div>
+      <div style="font-size:12px;color:#64748b;margin-bottom:10px;">查看營收、庫存或下架原料需輸入後台密碼。</div>
+      <button type="button" class="btn-light" id="btnUnlockNow">輸入密碼解鎖</button>
+    </div>
+
+    <div id="unlockedView" style="display:none;">
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div style="font-size:12px;color:#64748b;">累計總營收</div>
+          <div id="repRev" style="font-size:20px;font-weight:900;">$0</div>
+        </div>
+        <div class="stat-box">
+          <div style="font-size:12px;color:#64748b;">累計總杯數</div>
+          <div id="repCups" style="font-size:20px;font-weight:900;">0 杯</div>
+        </div>
+      </div>
+      <div id="repByItem" style="font-size:12px;color:#334155;margin-bottom:10px;">尚未載入商品統計</div>
+
+      <div class="title">12 種原料庫存（單位：份）與上下架</div>
+      <div id="invBox" style="font-size:13px;color:#64748b;">尚未載入庫存表</div>
+    </div>
   </div>
 
   <div class="card">
@@ -143,6 +227,11 @@
 
 <script>
 (function() {
+  // 進入點餐系統密碼與後台管理密碼（可自行修改）
+  const POS_ACCESS_PIN = '8888';
+  const ADMIN_PIN = '1234';
+  const SHEET_API_URL = '請貼上你的_APPS_SCRIPT_網址';
+
   const LOGO_SRC = './logo.png';
   const LINE_LINE = '自取LineID:@rxq0749t';
 
@@ -156,91 +245,16 @@
   const CATEGORIES = ['全部', '真緗系列', '黑咖啡系列', '無咖啡系列'];
 
   const MENU = [
-    // 【真緗系列】
-    {
-      id: 'cx_1',
-      cat: '真緗系列',
-      name: '真緗Coffee',
-      price: 30,
-      temps: ['冷', '熱'],
-      flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }]
-    },
-    {
-      id: 'cx_2',
-      cat: '真緗系列',
-      name: '特濃Coffee',
-      price: 40,
-      temps: ['冷', '熱'],
-      flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }]
-    },
-    {
-      id: 'cx_3',
-      cat: '真緗系列',
-      name: '緗檸Coffee',
-      price: 40,
-      temps: ['冷', '熱'],
-      flavors: [{ label: '檸檬正常', extra: 0 }, { label: '檸檬加一片', extra: 10 }]
-    },
-    {
-      id: 'cx_4',
-      cat: '真緗系列',
-      name: '特檸綠Coffee',
-      price: 50,
-      temps: ['冷', '熱'],
-      flavors: [{ label: '檸檬正常', extra: 0 }, { label: '檸檬加一片', extra: 10 }]
-    },
-    {
-      id: 'cx_5',
-      cat: '真緗系列',
-      name: '柚緗紅熱Coffee',
-      price: 50,
-      temps: ['熱', '原液'],
-      flavors: [{ label: '標準', extra: 0 }]
-    },
-
-    // 【黑咖啡系列】
-    {
-      id: 'bk_1',
-      cat: '黑咖啡系列',
-      name: '黑Coffee',
-      price: 20,
-      temps: ['冷', '熱'],
-      flavors: [{ label: '標準', extra: 0 }]
-    },
-    {
-      id: 'bk_2',
-      cat: '黑咖啡系列',
-      name: '老黑Coffee',
-      price: 25,
-      temps: ['冷', '熱'],
-      flavors: [{ label: '標準', extra: 0 }]
-    },
-    {
-      id: 'bk_3',
-      cat: '黑咖啡系列',
-      name: '特調黑拿鐵Coffee',
-      price: 60,
-      temps: ['熱'],
-      flavors: [{ label: '標準', extra: 0 }]
-    },
-
-    // 【無咖啡系列】
-    {
-      id: 'nc_1',
-      cat: '無咖啡系列',
-      name: '檸紅熱飲',
-      price: 40,
-      temps: ['熱'],
-      flavors: [{ label: '標準', extra: 0 }]
-    },
-    {
-      id: 'nc_2',
-      cat: '無咖啡系列',
-      name: '檸紅冰飲',
-      price: 40,
-      temps: ['冷'],
-      flavors: [{ label: '標準', extra: 0 }]
-    }
+    { id: 'cx_1', cat: '真緗系列', name: '真緗Coffee', price: 30, temps: ['冷', '熱'], flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }] },
+    { id: 'cx_2', cat: '真緗系列', name: '特濃Coffee', price: 40, temps: ['冷', '熱'], flavors: [{ label: '無糖', extra: 0 }, { label: '暖心版微微糖', extra: 0 }] },
+    { id: 'cx_3', cat: '真緗系列', name: '緗檸Coffee', price: 40, temps: ['冷', '熱'], flavors: [{ label: '檸檬正常', extra: 0 }, { label: '檸檬加一片', extra: 10 }] },
+    { id: 'cx_4', cat: '真緗系列', name: '特檸綠Coffee', price: 50, temps: ['冷', '熱'], flavors: [{ label: '檸檬正常', extra: 0 }, { label: '檸檬加一片', extra: 10 }] },
+    { id: 'cx_5', cat: '真緗系列', name: '柚緗紅熱Coffee', price: 50, temps: ['熱', '原液'], flavors: [{ label: '標準', extra: 0 }] },
+    { id: 'bk_1', cat: '黑咖啡系列', name: '黑Coffee', price: 20, temps: ['冷', '熱'], flavors: [{ label: '標準', extra: 0 }] },
+    { id: 'bk_2', cat: '黑咖啡系列', name: '老黑Coffee', price: 25, temps: ['冷', '熱'], flavors: [{ label: '標準', extra: 0 }] },
+    { id: 'bk_3', cat: '黑咖啡系列', name: '特調黑拿鐵Coffee', price: 60, temps: ['熱'], flavors: [{ label: '標準', extra: 0 }] },
+    { id: 'nc_1', cat: '無咖啡系列', name: '檸紅熱飲', price: 40, temps: ['熱'], flavors: [{ label: '標準', extra: 0 }] },
+    { id: 'nc_2', cat: '無咖啡系列', name: '檸紅冰飲', price: 40, temps: ['冷'], flavors: [{ label: '標準', extra: 0 }] }
   ];
 
   const SERVICES = [
@@ -260,6 +274,34 @@
   let busy = false;
   let btDevice = null;
   let btChar = null;
+  let isAdminUnlocked = false;
+  let sheetData = { totalRev: 0, totalCups: 0, byItem: {}, inventory: [] };
+
+  function syncGateView() {
+    const unlocked = sessionStorage.getItem('pos_gate_ok') === '1';
+    document.getElementById('gateScreen').style.display = unlocked ? 'none' : 'flex';
+    document.getElementById('posApp').style.display = unlocked ? 'block' : 'none';
+    if (unlocked) updatePreview();
+  }
+
+  document.getElementById('btnGateEnter').onclick = () => {
+    const val = document.getElementById('gatePinInput').value.trim();
+    if (val === POS_ACCESS_PIN) {
+      sessionStorage.setItem('pos_gate_ok', '1');
+      document.getElementById('gateErr').textContent = '';
+      document.getElementById('gatePinInput').value = '';
+      syncGateView();
+    } else {
+      document.getElementById('gateErr').textContent = '密碼不正確，請再試一次';
+    }
+  };
+
+  document.getElementById('btnLockSite').onclick = () => {
+    sessionStorage.removeItem('pos_gate_ok');
+    isAdminUnlocked = false;
+    renderAdminSection();
+    syncGateView();
+  };
 
   const logoImg = new Image();
   let logoReady = false;
@@ -304,7 +346,6 @@
     ctx.fillStyle = '#000';
     ctx.textBaseline = 'top';
 
-    // 1. 固定店名圖片
     if (logoReady) {
       ctx.drawImage(logoImg, LOGO_BOX.x, LOGO_BOX.y, LOGO_BOX.w, LOGO_BOX.h);
     } else {
@@ -312,25 +353,20 @@
       ctx.fillText('朵真緗亞館', X, 12);
     }
 
-    // 2. 品名/自取
     ctx.font = 'bold 26px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
     ctx.fillText(`${item.name}`, X, 80);
 
-    // 3. 冷❄ / 熱♨︎ ＋ 客製化
     const tempSym = formatTempWithSymbol(item.temp);
     const flText = formatFlavorText(item.flavor);
     ctx.font = 'bold 18px "Noto Sans TC","PingFang TC","Microsoft JhengHei","Segoe UI Emoji","Apple Color Emoji",sans-serif';
     ctx.fillText(`${tempSym}${flText ? ' ' + flText : ''}`, X, 116);
 
-    // 4. 金額與張數
     ctx.font = 'bold 20px sans-serif';
     ctx.fillText(`$ ${item.unitPrice}.00   ${label}`, X, 146);
 
-    // 5. 自取LineID（在時間上方）
     ctx.font = 'bold 16px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
     ctx.fillText(LINE_LINE, X, 181);
 
-    // 6. 日期時間
     ctx.font = 'bold 16px sans-serif';
     ctx.fillText(nowStr(), X, 210);
   }
@@ -347,6 +383,51 @@
       flavor: flavor.label,
       unitPrice: drink.price + flavor.extra
     }, `(1/${qty})`);
+  }
+
+  function ensureUnlocked() {
+    if (isAdminUnlocked) return true;
+    const input = prompt('請輸入後台管理密碼：');
+    if (input === null) return false;
+    if (input === ADMIN_PIN) {
+      isAdminUnlocked = true;
+      log('後台已解鎖');
+      renderAdminSection();
+      return true;
+    }
+    alert('密碼錯誤');
+    return false;
+  }
+
+  function renderAdminSection() {
+    document.getElementById('btnLockToggle').textContent = isAdminUnlocked ? '鎖定後台' : '解鎖後台';
+    document.getElementById('lockedView').style.display = isAdminUnlocked ? 'none' : 'block';
+    document.getElementById('unlockedView').style.display = isAdminUnlocked ? 'block' : 'none';
+    if (!isAdminUnlocked) return;
+
+    document.getElementById('repRev').textContent = '$' + (sheetData.totalRev || 0);
+    document.getElementById('repCups').textContent = (sheetData.totalCups || 0) + ' 杯';
+
+    const itemsArr = Object.entries(sheetData.byItem || {});
+    document.getElementById('repByItem').innerHTML = itemsArr.length
+      ? '<strong>商品銷售統計：</strong>' + itemsArr.map(([k, v]) => `${k}（${v.cups}杯 / $${v.amount}）`).join('、')
+      : '尚未有銷售統計資料';
+
+    const invList = sheetData.inventory || [];
+    document.getElementById('invBox').innerHTML = invList.length
+      ? invList.map(row => {
+          const isOff = row.status === '下架';
+          return `
+            <div class="inv-row">
+              <div>
+                <strong>${row.name}</strong>：剩餘 <strong>${row.stock}</strong> ${row.unit || '份'}（安全 ${row.safe}）
+                <span class="st-pill ${isOff ? 'st-off' : 'st-on'}">${row.status || '上架'}</span>
+              </div>
+              <button type="button" class="btn-light" data-toggle-mat="${row.name}">${isOff ? '恢復上架' : '下架原料'}</button>
+            </div>
+          `;
+        }).join('')
+      : '<div style="color:#64748b;">尚未載入庫存表，請先設定試算表網址並按重新整理</div>';
   }
 
   function renderUI() {
@@ -380,161 +461,70 @@
         }).join('')
       : '<div style="color:#64748b;">目前沒有貼紙</div>';
 
+    renderAdminSection();
     updatePreview();
   }
 
-  document.addEventListener('click', function(e) {
+  async function fetchSheetSummary() {
+    if (!SHEET_API_URL || SHEET_API_URL.startsWith('請貼上')) {
+      log('尚未設定 SHEET_API_URL，略過試算表讀取');
+      return;
+    }
+    try {
+      const res = await fetch(`${SHEET_API_URL}?action=summary`);
+      const json = await res.json();
+      if (json.ok) {
+        sheetData = json;
+        renderAdminSection();
+        log('已更新試算表報表與 12 種原料庫存');
+      }
+    } catch (err) {
+      log('讀取試算表失敗：' + err.message);
+    }
+  }
+
+  async function pushOrderToSheet(batch) {
+    if (!SHEET_API_URL || SHEET_API_URL.startsWith('請貼上')) return;
+    const tStr = nowStr();
+    const map = new Map();
+    for (const it of batch) {
+      const key = `${it.name}||${it.temp}||${it.flavor}||${it.unitPrice}`;
+      if (!map.has(key)) {
+        map.set(key, { time: tStr, name: it.name, temp: it.temp, flavor: it.flavor, unitPrice: it.unitPrice, qty: 0 });
+      }
+      map.get(key).qty += 1;
+    }
+    const items = Array.from(map.values());
+    await fetch(SHEET_API_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'recordOrder', items })
+    });
+    log('已傳送購買紀錄與原料扣減至試算表');
+    setTimeout(fetchSheetSummary, 1200);
+  }
+
+  document.getElementById('btnUnlockNow').onclick = async () => {
+    if (ensureUnlocked()) await fetchSheetSummary();
+  };
+
+  document.getElementById('btnLockToggle').onclick = async () => {
+    if (isAdminUnlocked) {
+      isAdminUnlocked = false;
+      renderAdminSection();
+      log('後台已鎖定');
+    } else if (ensureUnlocked()) {
+      await fetchSheetSummary();
+    }
+  };
+
+  document.getElementById('btnRefreshSheet').onclick = async () => {
+    if (ensureUnlocked()) await fetchSheetSummary();
+  };
+
+  document.addEventListener('click', async function(e) {
     const cBtn = e.target.closest('[data-cat]');
     if (cBtn) {
       activeCat = cBtn.dataset.cat;
       const list = activeCat === '全部' ? MENU : MENU.filter(m => m.cat === activeCat);
-      if (list.length && !list.some(m => m.id === drink.id)) {
-        drink = list[0];
-        temp = drink.temps[0];
-        flavor = drink.flavors[0];
-        qty = 1;
-      }
-      renderUI();
-      return;
-    }
-
-    const dBtn = e.target.closest('[data-drink]');
-    if (dBtn) {
-      drink = MENU.find(x => x.id === dBtn.dataset.drink) || MENU[0];
-      temp = drink.temps[0];
-      flavor = drink.flavors[0];
-      qty = 1;
-      renderUI();
-      return;
-    }
-
-    const tBtn = e.target.closest('[data-temp]');
-    if (tBtn) { temp = tBtn.dataset.temp; renderUI(); return; }
-
-    const flBtn = e.target.closest('[data-flavor]');
-    if (flBtn) { flavor = drink.flavors[Number(flBtn.dataset.flavor)] || drink.flavors[0]; renderUI(); return; }
-
-    const delBtn = e.target.closest('[data-del]');
-    if (delBtn) { queue.splice(Number(delBtn.dataset.del), 1); renderUI(); }
-  });
-
-  document.getElementById('btnMinus').onclick = () => { qty = Math.max(1, qty - 1); renderUI(); };
-  document.getElementById('btnPlus').onclick = () => { qty += 1; renderUI(); };
-
-  document.getElementById('btnAdd').onclick = () => {
-    const unitPrice = drink.price + flavor.extra;
-    for (let i = 0; i < qty; i++) {
-      queue.push({ name: drink.name, temp, flavor: flavor.label, unitPrice });
-    }
-    log(`加入 ${qty} 張「${drink.name}/自取」`);
-    qty = 1;
-    renderUI();
-  };
-
-  async function setupGATT() {
-    const server = await btDevice.gatt.connect();
-    const services = await server.getPrimaryServices();
-    for (const s of services) {
-      const chars = await s.getCharacteristics();
-      for (const c of chars) {
-        if (c.properties.write || c.properties.writeWithoutResponse) {
-          btChar = c;
-          const tag = document.getElementById('btTag');
-          tag.className = 'tag on';
-          tag.textContent = '印表機已連線';
-          log('已連線：' + (btDevice.name || 'XP-246B'));
-          return;
-        }
-      }
-    }
-    throw new Error('找不到可寫入通道');
-  }
-
-  document.getElementById('btnConnect').onclick = async () => {
-    if (!navigator.bluetooth) {
-      alert('請在 Android 用 Chrome，或在 iPhone 用 Bluefy 開啟此網頁。');
-      return;
-    }
-    try {
-      btDevice = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES });
-      btDevice.addEventListener('gattserverdisconnected', () => {
-        btChar = null;
-        const tag = document.getElementById('btTag');
-        tag.className = 'tag off';
-        tag.textContent = '印表機斷線';
-        log('藍牙斷線，2 秒後重連...');
-        setTimeout(async () => {
-          if (btDevice && !btDevice.gatt.connected) {
-            try { await setupGATT(); log('自動重連成功'); } catch (err) { log('重連失敗：' + err.message); }
-          }
-        }, 2000);
-      });
-      await setupGATT();
-    } catch (err) {
-      log('連線取消或失敗：' + err.message);
-    }
-  };
-
-  async function sendBytes(bytes) {
-    for (let i = 0; i < bytes.length; i += 20) {
-      const chunk = bytes.slice(i, i + 20);
-      if (btChar.properties.writeWithoutResponse) await btChar.writeValueWithoutResponse(chunk);
-      else await btChar.writeValue(chunk);
-      await new Promise(r => setTimeout(r, 15));
-    }
-  }
-
-  async function printOne(item, label) {
-    const W = 320, H = 240;
-    const c = document.createElement('canvas');
-    c.width = W; c.height = H;
-    renderSticker(c.getContext('2d'), item, label);
-    const data = c.getContext('2d').getImageData(0, 0, W, H).data;
-    const wb = W / 8;
-    const bmp = new Uint8Array(wb * H);
-    for (let y = 0; y < H; y++) {
-      for (let xb = 0; xb < wb; xb++) {
-        let b = 0;
-        for (let bit = 0; bit < 8; bit++) {
-          const idx = (y * W + xb * 8 + bit) * 4;
-          const lum = data[idx + 3] < 128 ? 255 : (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]);
-          if (lum >= 160) b |= (1 << (7 - bit));
-        }
-        bmp[y * wb + xb] = b;
-      }
-    }
-    const enc = new TextEncoder();
-    const head = enc.encode(`SIZE 40 mm, 30 mm\r\nGAP 2 mm, 0 mm\r\nDIRECTION 1\r\nCLS\r\nBITMAP 0,0,${wb},${H},0,`);
-    const foot = enc.encode('\r\nPRINT 1,1\r\n');
-    const out = new Uint8Array(head.length + bmp.length + foot.length);
-    out.set(head, 0); out.set(bmp, head.length); out.set(foot, head.length + bmp.length);
-    await sendBytes(out);
-  }
-
-  document.getElementById('btnPrint').onclick = async () => {
-    if (busy) return;
-    if (!queue.length) { alert('請先加入貼紙到清單'); return; }
-    if (!btChar) { alert('請先按「1. 連線 XP-246B 藍牙」'); return; }
-    busy = true;
-    const batch = [...queue];
-    queue = [];
-    renderUI();
-    try {
-      for (let i = 0; i < batch.length; i++) {
-        log(`列印中 (${i + 1}/${batch.length}) ${batch[i].name}/自取`);
-        await printOne(batch[i], `(${i + 1}/${batch.length})`);
-        if (i < batch.length - 1) await new Promise(r => setTimeout(r, 800));
-      }
-      log('✅ 全部列印完成');
-    } catch (err) {
-      log('列印中斷：' + err.message);
-    } finally {
-      busy = false;
-    }
-  };
-
-  renderUI();
-})();
-</script>
-</body>
-</html>
