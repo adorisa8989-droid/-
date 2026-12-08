@@ -207,12 +207,12 @@
     if (logoReady) {
       ctx.drawImage(logoImg, LOGO_BOX.x, LOGO_BOX.y, LOGO_BOX.w, LOGO_BOX.h);
     } else {
-      ctx.font = 'bold 24px sans-serif';
+      ctx.font = 'bold 26px sans-serif';
       ctx.fillText('朵真緗亞館', X, 12);
     }
 
     // 2. 品名/自取
-    ctx.font = 'bold 20px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+    ctx.font = 'bold 26px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
     ctx.fillText(`${item.name}`, X, 80);
 
     // 3. 冷❄ / 熱♨︎ ＋ 客製化
@@ -230,7 +230,7 @@
 
     // 6. 日期時間
     ctx.font = 'bold 16px sans-serif';
-    ctx.fillText(nowStr(), X, 198);
+    ctx.fillText(nowStr(), X, 210);
   }
 
   function updatePreview() {
