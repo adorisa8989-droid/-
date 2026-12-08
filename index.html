@@ -127,7 +127,7 @@
   <div class="gate-card">
     <h1 style="margin-bottom:6px;">朵真緗亞館 POS</h1>
     <div style="font-size:13px;color:#64748b;">請輸入點餐系統密碼後進入</div>
-    <input id="gatePinInput" type="password" inputmode="numeric" class="gate-input" placeholder="輸入密碼">
+    <input id="gatePinInput" type="password" inputmode="text" class="gate-input" placeholder="輸入密碼">
     <button type="button" class="btn btn-blue" id="btnGateEnter">解鎖進入系統</button>
     <div id="gateErr" style="color:#b91c1c;font-size:13px;margin-top:10px;min-height:18px;"></div>
   </div>
@@ -227,7 +227,7 @@
 
 <script>
 (function() {
-  // 進入點餐系統密碼與後台管理密碼（可自行修改）
+  // 可自行修改進站密碼與後台密碼
   const POS_ACCESS_PIN = '8888';
   const ADMIN_PIN = '1234';
   const SHEET_API_URL = '請貼上你的_APPS_SCRIPT_網址';
@@ -284,9 +284,9 @@
     if (unlocked) updatePreview();
   }
 
-  document.getElementById('btnGateEnter').onclick = () => {
+  function tryGateLogin() {
     const val = document.getElementById('gatePinInput').value.trim();
-    if (val === POS_ACCESS_PIN) {
+    if (val === String(POS_ACCESS_PIN).trim()) {
       sessionStorage.setItem('pos_gate_ok', '1');
       document.getElementById('gateErr').textContent = '';
       document.getElementById('gatePinInput').value = '';
@@ -294,7 +294,12 @@
     } else {
       document.getElementById('gateErr').textContent = '密碼不正確，請再試一次';
     }
-  };
+  }
+
+  document.getElementById('btnGateEnter').onclick = tryGateLogin;
+  document.getElementById('gatePinInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') tryGateLogin();
+  });
 
   document.getElementById('btnLockSite').onclick = () => {
     sessionStorage.removeItem('pos_gate_ok');
@@ -389,7 +394,7 @@
     if (isAdminUnlocked) return true;
     const input = prompt('請輸入後台管理密碼：');
     if (input === null) return false;
-    if (input === ADMIN_PIN) {
+    if (String(input).trim() === String(ADMIN_PIN).trim()) {
       isAdminUnlocked = true;
       log('後台已解鎖');
       renderAdminSection();
