@@ -3,84 +3,203 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>XP-246B 藍牙貼紙機測試 (40x30mm)</title>
+  <title>朵真緗亞館 點餐出貼機</title>
   <style>
+    * { box-sizing: border-box; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      max-width: 480px;
-      margin: 0 auto;
-      padding: 20px;
-      background: #f5f7fa;
-      color: #1f2937;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      margin: 0;
+      padding: 14px;
+      background: #f1f5f9;
+      color: #0f172a;
     }
+    .wrap { max-width: 520px; margin: 0 auto; }
     .card {
-      background: #fff;
-      border-radius: 12px;
-      padding: 20px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-      margin-bottom: 16px;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
     }
-    h1 { font-size: 20px; margin-top: 0; color: #111827; }
-    .status {
-      padding: 10px 14px;
-      border-radius: 8px;
-      font-weight: 600;
-      margin-bottom: 16px;
-      font-size: 14px;
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
     }
-    .status.disconnected { background: #fee2e2; color: #991b1b; }
-    .status.connected { background: #dcfce7; color: #166534; }
-    button {
+    h1 { font-size: 20px; margin: 0; }
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .off { background: #fee2e2; color: #991b1b; }
+    .on { background: #dcfce7; color: #166534; }
+    .btn {
       width: 100%;
       padding: 14px;
       border: none;
-      border-radius: 8px;
-      font-size: 16px;
-      font-weight: 600;
+      border-radius: 12px;
+      font-size: 17px;
+      font-weight: 800;
       cursor: pointer;
-      margin-bottom: 10px;
-      transition: opacity 0.2s;
     }
-    button:active { opacity: 0.8; }
-    button:disabled { opacity: 0.4; cursor: not-allowed; }
-    .btn-primary { background: #2563eb; color: #fff; }
-    .btn-success { background: #059669; color: #fff; }
-    .btn-secondary { background: #4b5563; color: #fff; }
+    .btn:active { transform: scale(0.99); }
+    .btn-blue { background: #2563eb; color: #fff; }
+    .btn-green { background: #059669; color: #fff; }
+    .menu-list { display: grid; gap: 10px; }
+    .drink-btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      padding: 16px;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      background: #f8fafc;
+      font-size: 18px;
+      font-weight: 800;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    .drink-btn.selected {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+    .sec-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin: 14px 0 8px;
+      color: #334155;
+    }
+    .opt-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .opt-btn {
+      padding: 14px 10px;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      background: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    .opt-btn.active {
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+    .summary-box {
+      background: #f8fafc;
+      border: 1px dashed #94a3b8;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .summary-line { font-size: 15px; margin-bottom: 4px; }
+    .price-big { font-size: 24px; font-weight: 900; color: #059669; }
     .log {
-      background: #111827;
-      color: #10b981;
+      background: #0f172a;
+      color: #34d399;
       font-family: monospace;
       font-size: 12px;
-      padding: 12px;
-      border-radius: 8px;
-      height: 180px;
+      padding: 10px;
+      border-radius: 10px;
+      max-height: 110px;
       overflow-y: auto;
       white-space: pre-wrap;
-      word-break: break-all;
     }
   </style>
 </head>
 <body>
-
+<div class="wrap">
+  <!-- 印表機連線區 -->
   <div class="card">
-    <h1>🏷️ XP-246B 藍牙測試 (40x30mm)</h1>
-    <div id="statusBox" class="status disconnected">狀態：尚未連線印表機</div>
+    <div class="header">
+      <h1>朵真緗亞館 POS</h1>
+      <span id="btStatus" class="badge off">印表機未連線</span>
+    </div>
+    <button class="btn btn-blue" onclick="connectPrinter()">1. 連線 XP-246B 藍牙貼紙機</button>
+  </div>
 
-    <button id="btnConnect" class="btn-primary" onclick="connectPrinter()">1. 搜尋並連線藍牙出單機</button>
-    <button id="btnPrintEn" class="btn-secondary" onclick="printTestEnglish()" disabled>2. 列印純英文測試單 (驗證指令與尺寸)</button>
-    <button id="btnPrintZh" class="btn-success" onclick="printTestChinese()" disabled>3. 列印繁體中文飲料貼紙 (Big5 編碼)</button>
+  <!-- 選品與點選客製化區 -->
+  <div class="card">
+    <div class="sec-title" style="margin-top:0;">2. 點選品項</div>
+    <div class="menu-list" id="menuButtons"></div>
+
+    <div id="customArea" style="display:none;">
+      <div class="sec-title">3. 點選冷／熱</div>
+      <div class="opt-grid" id="tempArea"></div>
+
+      <div class="sec-title">4. 點選客製化</div>
+      <div class="opt-grid" id="flavorArea"></div>
+    </div>
+  </div>
+
+  <!-- 確認與列印區 -->
+  <div class="card" id="checkoutArea" style="display:none;">
+    <div class="summary-box">
+      <div class="summary-line" id="sumText">尚未選擇</div>
+      <div class="price-big" id="sumPrice">$30</div>
+    </div>
+    <button class="btn btn-green" onclick="printOrderSticker()">結帳並列印 40×30mm 貼紙</button>
   </div>
 
   <div class="card">
-    <div style="font-size: 13px; font-weight: 600; margin-bottom: 8px;">系統連線與通訊紀錄：</div>
-    <div id="logBox" class="log">等待操作...\n</div>
+    <div style="font-size:12px;font-weight:700;margin-bottom:6px;">狀態紀錄</div>
+    <div id="logBox" class="log">請先連線印表機，再點選品項。\n</div>
   </div>
+</div>
 
 <script>
+  const SHOP_NAME = '朵真緗亞館';
+  const LINE_ID = 'LineID:@rxq0749t';
+
+  const MENU = [
+    {
+      id: 'chenxiang',
+      name: '真緗咖啡',
+      basePrice: 30,
+      temps: ['冷', '熱'],
+      flavors: [
+        { label: '無糖', extra: 0 },
+        { label: '暖心版微微糖', extra: 0 }
+      ]
+    },
+    {
+      id: 'strong',
+      name: '特濃咖啡',
+      basePrice: 40,
+      temps: ['冷', '熱'],
+      flavors: [
+        { label: '無糖', extra: 0 },
+        { label: '暖心版微微糖', extra: 0 }
+      ]
+    },
+    {
+      id: 'lemon_green',
+      name: '特檸綠咖啡',
+      basePrice: 50,
+      temps: ['冷', '熱'],
+      flavors: [
+        { label: '檸檬正常', extra: 0 },
+        { label: '加一份', extra: 10 }
+      ]
+    }
+  ];
+
+  let selectedDrink = null;
+  let selectedTemp = null;
+  let selectedFlavor = null;
+
   let bluetoothDevice = null;
   let writeCharacteristic = null;
-
-  // 常見熱感應印表機 BLE Service UUID 列表
   const OPTIONAL_SERVICES = [
     '000018f0-0000-1000-8000-00805f9b34fb',
     '49535343-fe7d-4ae5-8fa9-9fafd205e455',
@@ -90,181 +209,248 @@
   ];
 
   function log(msg) {
-    const box = document.getElementById('logBox');
-    const time = new Date().toLocaleTimeString();
-    box.textContent += `[${time}] ${msg}\n`;
-    box.scrollTop = box.scrollHeight;
+    const el = document.getElementById('logBox');
+    el.textContent += `[${new Date().toLocaleTimeString()}] ${msg}\n`;
+    el.scrollTop = el.scrollHeight;
   }
 
-  function updateUI(connected, deviceName = '') {
-    const statusBox = document.getElementById('statusBox');
-    const btnEn = document.getElementById('btnPrintEn');
-    const btnZh = document.getElementById('btnPrintZh');
+  function renderMenu() {
+    const box = document.getElementById('menuButtons');
+    box.innerHTML = MENU.map(item => {
+      const active = selectedDrink && selectedDrink.id === item.id;
+      return `
+        <button class="drink-btn ${active ? 'selected' : ''}" onclick="pickDrink('${item.id}')">
+          <span>${item.name}</span>
+          <span>$${item.basePrice}</span>
+        </button>
+      `;
+    }).join('');
+  }
 
-    if (connected) {
-      statusBox.className = 'status connected';
-      statusBox.textContent = `狀態：已連線 (${deviceName})`;
-      btnEn.disabled = false;
-      btnZh.disabled = false;
-    } else {
-      statusBox.className = 'status disconnected';
-      statusBox.textContent = '狀態：已斷線 / 尚未連線';
-      btnEn.disabled = true;
-      btnZh.disabled = true;
+  function pickDrink(id) {
+    selectedDrink = MENU.find(x => x.id === id);
+    selectedTemp = selectedDrink.temps[0];
+    selectedFlavor = selectedDrink.flavors[0];
+
+    renderMenu();
+    renderTempButtons();
+    renderFlavorButtons();
+
+    document.getElementById('customArea').style.display = 'block';
+    document.getElementById('checkoutArea').style.display = 'block';
+    updateSummary();
+  }
+
+  function renderTempButtons() {
+    const box = document.getElementById('tempArea');
+    box.innerHTML = selectedDrink.temps.map(t => `
+      <button type="button" class="opt-btn ${selectedTemp === t ? 'active' : ''}" onclick="pickTemp('${t}')">${t}</button>
+    `).join('');
+  }
+
+  function pickTemp(t) {
+    selectedTemp = t;
+    renderTempButtons();
+    updateSummary();
+  }
+
+  function renderFlavorButtons() {
+    const box = document.getElementById('flavorArea');
+    box.innerHTML = selectedDrink.flavors.map((f, idx) => `
+      <button type="button" class="opt-btn ${selectedFlavor && selectedFlavor.label === f.label ? 'active' : ''}" onclick="pickFlavor(${idx})">
+        ${f.label}${f.extra > 0 ? ` (+$${f.extra})` : ''}
+      </button>
+    `).join('');
+  }
+
+  function pickFlavor(idx) {
+    selectedFlavor = selectedDrink.flavors[idx];
+    renderFlavorButtons();
+    updateSummary();
+  }
+
+  function getTotalPrice() {
+    if (!selectedDrink) return 0;
+    return selectedDrink.basePrice + (selectedFlavor ? selectedFlavor.extra : 0);
+  }
+
+  function updateSummary() {
+    if (!selectedDrink) return;
+    const total = getTotalPrice();
+    document.getElementById('sumText').textContent =
+      `${selectedDrink.name} ｜ ${selectedTemp} ｜ ${selectedFlavor.label}`;
+    document.getElementById('sumPrice').textContent = `$${total}`;
+  }
+
+  function formatNow() {
+    const d = new Date();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    return `${mm}/${dd} ${hh}:${min}`;
+  }
+
+  function drawSteamIcon(ctx, x, y) {
+    ctx.save();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 2; i++) {
+      const ox = x + i * 7;
+      ctx.beginPath();
+      ctx.moveTo(ox + 2, y + 16);
+      ctx.bezierCurveTo(ox - 2, y + 11, ox + 5, y + 7, ox + 1, y + 2);
+      ctx.stroke();
     }
+    ctx.restore();
   }
 
-  // 1. 連線藍牙印表機
   async function connectPrinter() {
     if (!navigator.bluetooth) {
-      alert('您的瀏覽器不支援 Web Bluetooth！\nAndroid 請用 Chrome，iPhone 請下載並使用 Bluefy 瀏覽器。');
+      alert('此瀏覽器不支援 Web Bluetooth（Android 請用 Chrome，iPhone 請用 Bluefy）。');
       return;
     }
-
     try {
-      log('開啟藍牙掃描視窗...');
       bluetoothDevice = await navigator.bluetooth.requestDevice({
         acceptAllDevices: true,
         optionalServices: OPTIONAL_SERVICES
       });
-
       bluetoothDevice.addEventListener('gattserverdisconnected', onDisconnected);
       await setupGATT();
-    } catch (error) {
-      log(`連線取消或失敗: ${error.message}`);
+    } catch (e) {
+      log('連線取消或失敗：' + e.message);
     }
   }
 
-  // 建立 GATT 連線並尋找可寫入的 Characteristic
   async function setupGATT() {
-    log(`正在連線至 ${bluetoothDevice.name || '未知裝置'}...`);
     const server = await bluetoothDevice.gatt.connect();
     const services = await server.getPrimaryServices();
-    
-    log(`找到 ${services.length} 個 BLE 服務，正在尋找列印通道...`);
-
-    for (const service of services) {
-      const characteristics = await service.getCharacteristics();
-      for (const char of characteristics) {
-        if (char.properties.write || char.properties.writeWithoutResponse) {
-          writeCharacteristic = char;
-          log(`✅ 成功綁定寫入通道！Service: ${service.uuid.slice(0,8)}...`);
-          updateUI(true, bluetoothDevice.name || 'XP-246B');
+    for (const svc of services) {
+      const chars = await svc.getCharacteristics();
+      for (const ch of chars) {
+        if (ch.properties.write || ch.properties.writeWithoutResponse) {
+          writeCharacteristic = ch;
+          const badge = document.getElementById('btStatus');
+          badge.className = 'badge on';
+          badge.textContent = '印表機已連線';
+          log('已連線至 ' + (bluetoothDevice.name || 'XP-246B'));
           return;
         }
       }
     }
-    throw new Error('找不到可寫入資料的藍牙特徵值 (Characteristic)');
+    throw new Error('找不到可寫入通道');
   }
 
-  // 斷線自動重連機制
   async function onDisconnected() {
-    log('⚠️ 印表機藍牙已斷線，嘗試自動重連...');
-    updateUI(false);
+    const badge = document.getElementById('btStatus');
+    badge.className = 'badge off';
+    badge.textContent = '印表機斷線';
     writeCharacteristic = null;
-
+    log('藍牙斷線，2 秒後嘗試重連...');
     setTimeout(async () => {
       if (bluetoothDevice && !bluetoothDevice.gatt.connected) {
         try {
           await setupGATT();
-          log('🔄 自動重連成功！');
+          log('自動重連成功');
         } catch (e) {
-          log(`自動重連失敗，請重新點擊連線按鈕: ${e.message}`);
+          log('重連失敗：' + e.message);
         }
       }
     }, 2000);
   }
 
-  // 分段傳送位元組資料（避免超過 BLE MTU 20 bytes 限制導致漏字）
   async function sendBytes(uint8Array) {
-    if (!writeCharacteristic) {
-      alert('請先連線印表機！');
-      return;
-    }
-    const CHUNK_SIZE = 20; // 最相容的 BLE 單次封包大小
-    for (let i = 0; i < uint8Array.length; i += CHUNK_SIZE) {
-      const chunk = uint8Array.slice(i, i + CHUNK_SIZE);
+    const CHUNK = 20;
+    for (let i = 0; i < uint8Array.length; i += CHUNK) {
+      const part = uint8Array.slice(i, i + CHUNK);
       if (writeCharacteristic.properties.writeWithoutResponse) {
-        await writeCharacteristic.writeValueWithoutResponse(chunk);
+        await writeCharacteristic.writeValueWithoutResponse(part);
       } else {
-        await writeCharacteristic.writeValue(chunk);
+        await writeCharacteristic.writeValue(part);
       }
-      // 給予印表機緩衝區極短暫的處理時間
       await new Promise(r => setTimeout(r, 15));
     }
   }
 
-  // 2. 純英文測試單 (40x30mm, GAP 2mm, 1mm = 8 dots)
-  // 40mm = 320 dots, 30mm = 240 dots
-  async function printTestEnglish() {
-    log('發送純英文 TSPL 測試指令...');
-    const tspl = [
-      'SIZE 40 mm, 30 mm',
-      'GAP 2 mm, 0 mm',
-      'DIRECTION 1',
-      'CLS',
-      'TEXT 16,16,"3",0,1,1,"#001  12:45"',
-      'BAR 16,48,288,2',
-      'TEXT 16,64,"3",0,1,1,"Americano (L)"',
-      'TEXT 16,104,"2",0,1,1,"Less Ice / No Sugar"',
-      'TEXT 16,140,"2",0,1,1,"+ Pearl"',
-      'TEXT 16,195,"2",0,1,1,"NT$ 65"',
-      'PRINT 1,1',
-      ''
-    ].join('\r\n');
+  async function printOrderSticker() {
+    if (!selectedDrink) return;
+    if (!writeCharacteristic) {
+      alert('請先按上方「1. 連線 XP-246B 藍牙貼紙機」');
+      return;
+    }
 
-    const encoder = new TextEncoder();
-    await sendBytes(encoder.encode(tspl));
-    log('✅ 英文測試單發送完成！');
-  }
+    const total = getTotalPrice();
+    const W = 320, H = 240;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
 
-  // 簡易內建常用飲料店 Big5 對照表 (確保無網路外掛也能測試中文)
-  const BIG5_DICT = {
-    '單': [0xB3, 0xE6], '號': [0xB8, 0xB9], '美': [0xAC, 0xFC], '式': [0xA6, 0xA1],
-    '咖': [0xA9, 0x40], '啡': [0xB0, 0xD8], '紅': [0xAC, 0xF5], '茶': [0xAF, 0xF9],
-    '拿': [0xAE, 0xB3], '鐵': [0xC5, 0x4B], '大': [0xA4, 0x6A], '中': [0xA4, 0xA4],
-    '少': [0xA4, 0xD6], '冰': [0xA6, 0x42], '微': [0xB7, 0x4C], '去': [0xA5, 0x68],
-    '無': [0xB5, 0x4C], '糖': [0xBF, 0x7D], '半': [0xA5, 0x62], '珍': [0xAC, 0xC3],
-    '珠': [0xAF, 0x5D], '加': [0xA5, 0x5B], '料': [0xAE, 0xC6], '元': [0xA4, 0xB8]
-  };
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#000000';
+    ctx.textBaseline = 'top';
 
-  function encodeTSPLWithBig5(str) {
-    const bytes = [];
-    for (let i = 0; i < str.length; i++) {
-      const ch = str[i];
-      const code = ch.charCodeAt(0);
-      if (code < 128) {
-        bytes.push(code);
-      } else if (BIG5_DICT[ch]) {
-        bytes.push(BIG5_DICT[ch][0], BIG5_DICT[ch][1]);
-      } else {
-        bytes.push(0x3F); // 未收錄字元顯示 '?'
+    // 第 1 行：店名
+    ctx.font = '900 38px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+    ctx.fillText(SHOP_NAME, 8, 6);
+
+    // 第 2 行：品項名稱
+    ctx.font = 'bold 22px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+    ctx.fillText(selectedDrink.name, 8, 56);
+
+    // 第 3 行：冷/熱 + 客製化 + LineID
+    const customLine = `${selectedTemp} ${selectedFlavor.label}`;
+    ctx.font = 'bold 19px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+    ctx.fillText(customLine, 8, 90);
+    const cWidth = ctx.measureText(customLine).width;
+    let rightX = 8 + cWidth + 6;
+    if (selectedTemp === '熱') {
+      drawSteamIcon(ctx, rightX, 91);
+      rightX += 18;
+    }
+    ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText(LINE_ID, rightX, 93);
+
+    // 第 4 行：金額
+    ctx.font = 'bold 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText(`$ ${total}.00`, 8, 126);
+
+    // 第 5 行：日期時間
+    ctx.font = 'bold 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText(formatNow(), 8, 158);
+
+    const imgData = ctx.getImageData(0, 0, W, H).data;
+    const widthBytes = W / 8;
+    const bitmapBytes = new Uint8Array(widthBytes * H);
+    for (let y = 0; y < H; y++) {
+      for (let xb = 0; xb < widthBytes; xb++) {
+        let bVal = 0;
+        for (let bit = 0; bit < 8; bit++) {
+          const px = xb * 8 + bit;
+          const idx = (y * W + px) * 4;
+          const lum = imgData[idx + 3] < 128 ? 255 : (0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2]);
+          if (lum >= 160) bVal |= (1 << (7 - bit));
+        }
+        bitmapBytes[y * widthBytes + xb] = bVal;
       }
     }
-    return new Uint8Array(bytes);
+
+    const enc = new TextEncoder();
+    const header = enc.encode(`SIZE 40 mm, 30 mm\r\nGAP 2 mm, 0 mm\r\nDIRECTION 1\r\nCLS\r\nBITMAP 0,0,${widthBytes},${H},0,`);
+    const footer = enc.encode('\r\nPRINT 1,1\r\n');
+    const payload = new Uint8Array(header.length + bitmapBytes.length + footer.length);
+    payload.set(header, 0);
+    payload.set(bitmapBytes, header.length);
+    payload.set(footer, header.length + bitmapBytes.length);
+
+    log(`列印中：${selectedDrink.name} (${selectedTemp} / ${selectedFlavor.label}) $${total}`);
+    await sendBytes(payload);
+    log('✅ 貼紙已送出列印！');
   }
 
-  // 3. 繁體中文飲料貼紙測試 (Big5 內建字庫 TST24.BF2)
-  async function printTestChinese() {
-    log('發送繁體中文 TSPL 測試指令 (Big5)...');
-    const tspl = [
-      'SIZE 40 mm, 30 mm',
-      'GAP 2 mm, 0 mm',
-      'DIRECTION 1',
-      'CLS',
-      'TEXT 16,14,"3",0,1,1,"#001   12:45"',
-      'BAR 16,46,288,2',
-      'TEXT 16,60,"TST24.BF2",0,1,1,"紅茶拿鐵 (大)"',
-      'TEXT 16,102,"TST24.BF2",0,1,1,"少冰 / 微糖"',
-      'TEXT 16,140,"TST24.BF2",0,1,1,"加珍珠"',
-      'TEXT 16,195,"2",0,1,1,"NT$ 65"',
-      'PRINT 1,1',
-      ''
-    ].join('\r\n');
-
-    await sendBytes(encodeTSPLWithBig5(tspl));
-    log('✅ 中文測試單發送完成！');
-  }
+  renderMenu();
 </script>
 </body>
 </html>
