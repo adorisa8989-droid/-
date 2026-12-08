@@ -241,9 +241,8 @@
 (function() {
   const POS_ACCESS_PIN = '8888';
   const ADMIN_PIN = '1234';
-  const SHEET_API_URL = 'https://script.google.com/macros/s/AKfycby6JXZniJmhMUAudSWggOeUd-4eaT4cuFT5fNAzcJRC2UaM7kMT_9-VyjaoceKPWxfRKg/exec';
+  const SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbyOAYt6WlhQ_bWr9VIHe0auavI3VCz7aXSuqthixbsTTV1B6gS4wfkECVf3g-4OS1orRQ/exec';
 
-  // 測試階段設為 false：沒連藍牙也會先同步試算表；測試完改回 true 則需先印完才同步
   const REQUIRE_BT_BEFORE_SYNC = false;
 
   const LOGO_SRC = './logo.png';
@@ -271,7 +270,7 @@
     { id: 'nc_2', cat: '無咖啡系列', name: '檸紅冰飲', price: 40, temps: ['冷'], flavors: [{ label: '標準', extra: 0 }] }
   ];
 
-  // 與後端同步的原料配方，用於自動判斷某飲品是否缺料
+  // 各飲品實際所需原料清單（紅茶液與紅茶包分開、綠茶液與綠茶包分開）
   const DRINK_RECIPES = {
     '真緗Coffee': ['真緗原液'],
     '特濃Coffee': ['真緗原液'],
@@ -305,11 +304,19 @@
   let isAdminUnlocked = false;
   let sheetData = { totalRev: 0, totalCups: 0, byItem: {}, inventory: [], drinkStatus: {} };
 
-  function getDrinkBlockReason(drinkName) {
+  function getRequiredMaterials(drinkName, flavorLabel) {
+    const mats = [...(DRINK_RECIPES[drinkName] || [])];
+    if (String(flavorLabel || '').includes('檸檬加一片') && !mats.includes('檸檬片')) {
+      mats.push('檸檬片');
+    }
+    return mats;
+  }
+
+  function getDrinkBlockReason(drinkName, flavorLabel = '') {
     if ((sheetData.drinkStatus && sheetData.drinkStatus[drinkName]) === '下架') {
       return '已下架';
     }
-    const reqMats = DRINK_RECIPES[drinkName] || [];
+    const reqMats = getRequiredMaterials(drinkName, flavorLabel);
     const invArr = sheetData.inventory || [];
     for (const mName of reqMats) {
       const found = invArr.find(x => x.name === mName);
@@ -521,14 +528,15 @@
       `<button type="button" class="choice ${temp === t ? 'active' : ''}" data-temp="${t}">${t}</button>`
     ).join('');
 
-    document.getElementById('flavorBox').innerHTML = drink.flavors.map((fl, i) =>
-      `<button type="button" class="choice ${flavor.label === fl.label ? 'active' : ''}" data-flavor="${i}">${fl.label}${fl.extra ? ` (+$${fl.extra})` : ''}</button>`
-    ).join('');
+    document.getElementById('flavorBox').innerHTML = drink.flavors.map((fl, i) => {
+      const flReason = getDrinkBlockReason(drink.name, fl.label);
+      return `<button type="button" class="choice ${flavor.label === fl.label ? 'active' : ''}" data-flavor="${i}">${fl.label}${fl.extra ? ` (+$${fl.extra})` : ''}${flReason ? '（缺料）' : ''}</button>`;
+    }).join('');
 
     document.getElementById('qtyText').textContent = qty;
     const unit = drink.price + flavor.extra;
     const addBtn = document.getElementById('btnAdd');
-    const blockReason = getDrinkBlockReason(drink.name);
+    const blockReason = getDrinkBlockReason(drink.name, flavor.label);
     addBtn.disabled = Boolean(blockReason);
     addBtn.innerHTML = blockReason
       ? `${blockReason}（<span id="singleTotal">$${unit * qty}</span>）`
@@ -708,7 +716,7 @@
   document.getElementById('btnPlus').onclick = () => { qty += 1; renderUI(); };
 
   document.getElementById('btnAdd').onclick = () => {
-    const reason = getDrinkBlockReason(drink.name);
+    const reason = getDrinkBlockReason(drink.name, flavor.label);
     if (reason) {
       alert(`此商品目前無法點餐（${reason}）`);
       return;
