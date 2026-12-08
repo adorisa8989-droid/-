@@ -213,20 +213,20 @@
 
     // 2. 品名/自取
     ctx.font = 'bold 20px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
-    ctx.fillText(`${item.name}/自取`, X, 80);
+    ctx.fillText(`${item.name}`, X, 80);
 
     // 3. 冷❄ / 熱♨︎ ＋ 客製化
     const tempSym = formatTempWithSymbol(item.temp);
     ctx.font = 'bold 18px "Noto Sans TC","PingFang TC","Microsoft JhengHei","Segoe UI Emoji","Apple Color Emoji",sans-serif';
-    ctx.fillText(`${tempSym} ${item.flavor}`, X, 112);
+    ctx.fillText(`${tempSym} ${item.flavor}`, X, 116);
 
     // 4. 金額與張數
     ctx.font = 'bold 20px sans-serif';
     ctx.fillText(`$ ${item.unitPrice}.00   ${label}`, X, 146);
 
     // 5. 自取LineID（在時間上方）
-    ctx.font = 'bold 14px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
-    ctx.fillText(LINE_LINE, X, 174);
+    ctx.font = 'bold 16px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+    ctx.fillText(LINE_LINE, X, 181);
 
     // 6. 日期時間
     ctx.font = 'bold 16px sans-serif';
