@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XP-246B 藍牙貼紙機測試 (40x30mm)</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f5f7fa;
+      color: #1f2937;
+    }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 20px; margin-top: 0; color: #111827; }
+    .status {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+    .status.disconnected { background: #fee2e2; color: #991b1b; }
+    .status.connected { background: #dcfce7; color: #166534; }
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 10px;
+      transition: opacity 0.2s;
+    }
+    button:active { opacity: 0.8; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-success { background: #059669; color: #fff; }
+    .btn-secondary { background: #4b5563; color: #fff; }
+    .log {
+      background: #111827;
+      color: #10b981;
+      font-family: monospace;
+      font-size: 12px;
+      padding: 12px;
+      border-radius: 8px;
+      height: 180px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>🏷️ XP-246B 藍牙測試 (40x30mm)</h1>
+    <div id="statusBox" class="status disconnected">狀態：尚未連線印表機</div>
+
+    <button id="btnConnect" class="btn-primary" onclick="connectPrinter()">1. 搜尋並連線藍牙出單機</button>
+    <button id="btnPrintEn" class="btn-secondary" onclick="printTestEnglish()" disabled>2. 列印純英文測試單 (驗證指令與尺寸)</button>
+    <button id="btnPrintZh" class="btn-success" onclick="printTestChinese()" disabled>3. 列印繁體中文飲料貼紙 (Big5 編碼)</button>
+  </div>
+
+  <div class="card">
+    <div style="font-size: 13px; font-weight: 600; margin-bottom: 8px;">系統連線與通訊紀錄：</div>
+    <div id="logBox" class="log">等待操作...\n</div>
+  </div>
+
+<script>
+  let bluetoothDevice = null;
+  let writeCharacteristic = null;
+
+  // 常見熱感應印表機 BLE Service UUID 列表
+  const OPTIONAL_SERVICES = [
+    '000018f0-0000-1000-8000-00805f9b34fb',
+    '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+    '0000ff00-0000-1000-8000-00805f9b34fb',
+    '0000fee7-0000-1000-8000-00805f9b34fb',
+    'e7810a71-73ae-499d-8c15-faa9aef0c3f2'
+  ];
+
+  function log(msg) {
+    const box = document.getElementById('logBox');
+    const time = new Date().toLocaleTimeString();
+    box.textContent += `[${time}] ${msg}\n`;
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function updateUI(connected, deviceName = '') {
+    const statusBox = document.getElementById('statusBox');
+    const btnEn = document.getElementById('btnPrintEn');
+    const btnZh = document.getElementById('btnPrintZh');
+
+    if (connected) {
+      statusBox.className = 'status connected';
+      statusBox.textContent = `狀態：已連線 (${deviceName})`;
+      btnEn.disabled = false;
+      btnZh.disabled = false;
+    } else {
+      statusBox.className = 'status disconnected';
+      statusBox.textContent = '狀態：已斷線 / 尚未連線';
+      btnEn.disabled = true;
+      btnZh.disabled = true;
+    }
+  }
+
+  // 1. 連線藍牙印表機
+  async function connectPrinter() {
+    if (!navigator.bluetooth) {
+      alert('您的瀏覽器不支援 Web Bluetooth！\nAndroid 請用 Chrome，iPhone 請下載並使用 Bluefy 瀏覽器。');
+      return;
+    }
+
+    try {
+      log('開啟藍牙掃描視窗...');
+      bluetoothDevice = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: OPTIONAL_SERVICES
+      });
+
+      bluetoothDevice.addEventListener('gattserverdisconnected', onDisconnected);
+      await setupGATT();
+    } catch (error) {
+      log(`連線取消或失敗: ${error.message}`);
+    }
+  }
+
+  // 建立 GATT 連線並尋找可寫入的 Characteristic
+  async function setupGATT() {
+    log(`正在連線至 ${bluetoothDevice.name || '未知裝置'}...`);
+    const server = await bluetoothDevice.gatt.connect();
+    const services = await server.getPrimaryServices();
+    
+    log(`找到 ${services.length} 個 BLE 服務，正在尋找列印通道...`);
+
+    for (const service of services) {
+      const characteristics = await service.getCharacteristics();
+      for (const char of characteristics) {
+        if (char.properties.write || char.properties.writeWithoutResponse) {
+          writeCharacteristic = char;
+          log(`✅ 成功綁定寫入通道！Service: ${service.uuid.slice(0,8)}...`);
+          updateUI(true, bluetoothDevice.name || 'XP-246B');
+          return;
+        }
+      }
+    }
+    throw new Error('找不到可寫入資料的藍牙特徵值 (Characteristic)');
+  }
+
+  // 斷線自動重連機制
+  async function onDisconnected() {
+    log('⚠️ 印表機藍牙已斷線，嘗試自動重連...');
+    updateUI(false);
+    writeCharacteristic = null;
+
+    setTimeout(async () => {
+      if (bluetoothDevice && !bluetoothDevice.gatt.connected) {
+        try {
+          await setupGATT();
+          log('🔄 自動重連成功！');
+        } catch (e) {
+          log(`自動重連失敗，請重新點擊連線按鈕: ${e.message}`);
+        }
+      }
+    }, 2000);
+  }
+
+  // 分段傳送位元組資料（避免超過 BLE MTU 20 bytes 限制導致漏字）
+  async function sendBytes(uint8Array) {
+    if (!writeCharacteristic) {
+      alert('請先連線印表機！');
+      return;
+    }
+    const CHUNK_SIZE = 20; // 最相容的 BLE 單次封包大小
+    for (let i = 0; i < uint8Array.length; i += CHUNK_SIZE) {
+      const chunk = uint8Array.slice(i, i + CHUNK_SIZE);
+      if (writeCharacteristic.properties.writeWithoutResponse) {
+        await writeCharacteristic.writeValueWithoutResponse(chunk);
+      } else {
+        await writeCharacteristic.writeValue(chunk);
+      }
+      // 給予印表機緩衝區極短暫的處理時間
+      await new Promise(r => setTimeout(r, 15));
+    }
+  }
+
+  // 2. 純英文測試單 (40x30mm, GAP 2mm, 1mm = 8 dots)
+  // 40mm = 320 dots, 30mm = 240 dots
+  async function printTestEnglish() {
+    log('發送純英文 TSPL 測試指令...');
+    const tspl = [
+      'SIZE 40 mm, 30 mm',
+      'GAP 2 mm, 0 mm',
+      'DIRECTION 1',
+      'CLS',
+      'TEXT 16,16,"3",0,1,1,"#001  12:45"',
+      'BAR 16,48,288,2',
+      'TEXT 16,64,"3",0,1,1,"Americano (L)"',
+      'TEXT 16,104,"2",0,1,1,"Less Ice / No Sugar"',
+      'TEXT 16,140,"2",0,1,1,"+ Pearl"',
+      'TEXT 16,195,"2",0,1,1,"NT$ 65"',
+      'PRINT 1,1',
+      ''
+    ].join('\r\n');
+
+    const encoder = new TextEncoder();
+    await sendBytes(encoder.encode(tspl));
+    log('✅ 英文測試單發送完成！');
+  }
+
+  // 簡易內建常用飲料店 Big5 對照表 (確保無網路外掛也能測試中文)
+  const BIG5_DICT = {
+    '單': [0xB3, 0xE6], '號': [0xB8, 0xB9], '美': [0xAC, 0xFC], '式': [0xA6, 0xA1],
+    '咖': [0xA9, 0x40], '啡': [0xB0, 0xD8], '紅': [0xAC, 0xF5], '茶': [0xAF, 0xF9],
+    '拿': [0xAE, 0xB3], '鐵': [0xC5, 0x4B], '大': [0xA4, 0x6A], '中': [0xA4, 0xA4],
+    '少': [0xA4, 0xD6], '冰': [0xA6, 0x42], '微': [0xB7, 0x4C], '去': [0xA5, 0x68],
+    '無': [0xB5, 0x4C], '糖': [0xBF, 0x7D], '半': [0xA5, 0x62], '珍': [0xAC, 0xC3],
+    '珠': [0xAF, 0x5D], '加': [0xA5, 0x5B], '料': [0xAE, 0xC6], '元': [0xA4, 0xB8]
+  };
+
+  function encodeTSPLWithBig5(str) {
+    const bytes = [];
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      const code = ch.charCodeAt(0);
+      if (code < 128) {
+        bytes.push(code);
+      } else if (BIG5_DICT[ch]) {
+        bytes.push(BIG5_DICT[ch][0], BIG5_DICT[ch][1]);
+      } else {
+        bytes.push(0x3F); // 未收錄字元顯示 '?'
+      }
+    }
+    return new Uint8Array(bytes);
+  }
+
+  // 3. 繁體中文飲料貼紙測試 (Big5 內建字庫 TST24.BF2)
+  async function printTestChinese() {
+    log('發送繁體中文 TSPL 測試指令 (Big5)...');
+    const tspl = [
+      'SIZE 40 mm, 30 mm',
+      'GAP 2 mm, 0 mm',
+      'DIRECTION 1',
+      'CLS',
+      'TEXT 16,14,"3",0,1,1,"#001   12:45"',
+      'BAR 16,46,288,2',
+      'TEXT 16,60,"TST24.BF2",0,1,1,"紅茶拿鐵 (大)"',
+      'TEXT 16,102,"TST24.BF2",0,1,1,"少冰 / 微糖"',
+      'TEXT 16,140,"TST24.BF2",0,1,1,"加珍珠"',
+      'TEXT 16,195,"2",0,1,1,"NT$ 65"',
+      'PRINT 1,1',
+      ''
+    ].join('\r\n');
+
+    await sendBytes(encodeTSPLWithBig5(tspl));
+    log('✅ 中文測試單發送完成！');
+  }
+</script>
+</body>
+</html>
