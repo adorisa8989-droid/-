@@ -50,6 +50,31 @@
     .btn:active { transform: scale(0.99); }
     .btn-blue { background: #2563eb; color: #fff; }
     .btn-green { background: #059669; color: #fff; }
+    .btn-gray {
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 10px 12px;
+      font-size: 14px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .preview-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 12px;
+      background: #e2e8f0;
+      border-radius: 12px;
+      margin-top: 8px;
+    }
+    canvas#livePreview {
+      width: 320px;
+      height: 240px;
+      background: #fff;
+      border: 1px dashed #64748b;
+      border-radius: 4px;
+    }
     .menu-list { display: grid; gap: 10px; }
     .drink-btn {
       display: flex;
@@ -80,12 +105,17 @@
       grid-template-columns: repeat(2, 1fr);
       gap: 10px;
     }
+    .opt-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
     .opt-btn {
-      padding: 14px 10px;
+      padding: 12px 8px;
       border: 2px solid #cbd5e1;
       border-radius: 12px;
       background: #fff;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       color: #0f172a;
       cursor: pointer;
@@ -95,15 +125,46 @@
       color: #fff;
       border-color: #2563eb;
     }
+    .qty-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+    }
+    .qty-ctrl { display: flex; align-items: center; gap: 10px; }
+    .qty-num { font-size: 18px; font-weight: 800; min-width: 28px; text-align: center; }
+    .cart-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px dashed #cbd5e1;
+      font-size: 14px;
+    }
+    .del-btn {
+      background: #fee2e2;
+      color: #991b1b;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
     .summary-box {
       background: #f8fafc;
       border: 1px dashed #94a3b8;
       border-radius: 12px;
       padding: 12px;
+      margin-top: 12px;
       margin-bottom: 12px;
     }
-    .summary-line { font-size: 15px; margin-bottom: 4px; }
-    .price-big { font-size: 24px; font-weight: 900; color: #059669; }
+    .price-big { font-size: 24px; font-weight: 900; color: #059669; margin-top: 4px; }
     .log {
       background: #0f172a;
       color: #34d399;
@@ -111,7 +172,7 @@
       font-size: 12px;
       padding: 10px;
       border-radius: 10px;
-      max-height: 110px;
+      max-height: 120px;
       overflow-y: auto;
       white-space: pre-wrap;
     }
@@ -119,13 +180,16 @@
 </head>
 <body>
 <div class="wrap">
-  <!-- 印表機連線區 -->
+  <!-- 印表機連線與字型設定 -->
   <div class="card">
     <div class="header">
       <h1>朵真緗亞館 POS</h1>
       <span id="btStatus" class="badge off">印表機未連線</span>
     </div>
-    <button class="btn btn-blue" onclick="connectPrinter()">1. 連線 XP-246B 藍牙貼紙機</button>
+    <button type="button" class="btn btn-blue" onclick="connectPrinter()">1. 連線 XP-246B 藍牙貼紙機</button>
+
+    <div class="sec-title">店名「朵真緗亞館」字型風格</div>
+    <div class="opt-grid-3" id="fontArea"></div>
   </div>
 
   <!-- 選品與點選客製化區 -->
@@ -139,27 +203,74 @@
 
       <div class="sec-title">4. 點選客製化</div>
       <div class="opt-grid" id="flavorArea"></div>
+
+      <div class="qty-bar">
+        <span style="font-weight:700;">這杯張數</span>
+        <div class="qty-ctrl">
+          <button type="button" class="btn-gray" onclick="changeQty(-1)">－</button>
+          <span class="qty-num" id="qtyVal">1</span>
+          <button type="button" class="btn-gray" onclick="changeQty(1)">＋</button>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-blue" style="margin-top:12px;" onclick="addItemToQueue()">
+        加入出單清單（<span id="singleCalc">$30</span>）
+      </button>
     </div>
   </div>
 
-  <!-- 確認與列印區 -->
-  <div class="card" id="checkoutArea" style="display:none;">
-    <div class="summary-box">
-      <div class="summary-line" id="sumText">尚未選擇</div>
-      <div class="price-big" id="sumPrice">$30</div>
+  <!-- 貼紙成果即時預覽區 -->
+  <div class="card">
+    <div class="sec-title" style="margin-top:0;">貼紙成果即時預覽（40×30mm）</div>
+    <div style="font-size:12px;color:#64748b;">點選品項或客製化時會自動更新；若出單清單有項目，則顯示清單第 1 張的預覽。</div>
+    <div class="preview-wrap">
+      <canvas id="livePreview" width="320" height="240"></canvas>
     </div>
-    <button class="btn btn-green" onclick="printOrderSticker()">結帳並列印 40×30mm 貼紙</button>
+  </div>
+
+  <!-- 多張出單清單與列印區 -->
+  <div class="card">
+    <div class="sec-title" style="margin-top:0;">5. 出單清單（共 <span id="totalStickerCount">0</span> 張貼紙）</div>
+    <div id="queueList" style="font-size:14px;color:#64748b;">尚未加入任何貼紙</div>
+
+    <div class="summary-box">
+      <div style="font-size:14px;color:#334155;">待列印總張數：<strong id="sumCount">0</strong> 張</div>
+      <div class="price-big" id="sumTotal">$0</div>
+    </div>
+
+    <button id="btnPrintAll" type="button" class="btn btn-green" onclick="printAllQueue()">結帳並自動連續列印全部貼紙</button>
   </div>
 
   <div class="card">
     <div style="font-size:12px;font-weight:700;margin-bottom:6px;">狀態紀錄</div>
-    <div id="logBox" class="log">請先連線印表機，再點選品項。\n</div>
+    <div id="logBox" class="log">請先連線印表機，再點選品項加入清單。\n</div>
   </div>
 </div>
 
 <script>
   const SHOP_NAME = '朵真緗亞館';
   const LINE_ID = 'LineID:@rxq0749t';
+
+  const FONT_STYLES = [
+    {
+      id: 'gothic',
+      label: '俐落黑體',
+      titleFont: '900 32px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif',
+      bodyFont: 'bold 18px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif'
+    },
+    {
+      id: 'rounded',
+      label: '圓潤風格',
+      titleFont: '900 32px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif',
+      bodyFont: 'bold 18px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif'
+    },
+    {
+      id: 'serif',
+      label: '明體／書卷',
+      titleFont: '900 32px "Noto Serif TC", "PMingLiU", "MingLiU", serif',
+      bodyFont: 'bold 18px "Noto Sans TC", "PingFang TC", sans-serif'
+    }
+  ];
 
   const MENU = [
     {
@@ -194,9 +305,13 @@
     }
   ];
 
-  let selectedDrink = null;
-  let selectedTemp = null;
-  let selectedFlavor = null;
+  let selectedFont = FONT_STYLES[0];
+  let selectedDrink = MENU[0];
+  let selectedTemp = MENU[0].temps[0];
+  let selectedFlavor = MENU[0].flavors[0];
+  let currentQty = 1;
+  let printQueue = [];
+  let isPrinting = false;
 
   let bluetoothDevice = null;
   let writeCharacteristic = null;
@@ -214,12 +329,108 @@
     el.scrollTop = el.scrollHeight;
   }
 
+  function formatNow() {
+    const d = new Date();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    return `${mm}/${dd} ${hh}:${min}`;
+  }
+
+  function drawSteamIcon(ctx, x, y) {
+    ctx.save();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 2; i++) {
+      const ox = x + i * 6;
+      ctx.beginPath();
+      ctx.moveTo(ox + 2, y + 14);
+      ctx.bezierCurveTo(ox - 2, y + 10, ox + 4, y + 6, ox + 1, y + 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 共用的 40x30mm 貼紙繪製函式（預覽與實際列印都用同一套排版）
+  function paintStickerToContext(ctx, item, indexLabel) {
+    const W = 320, H = 240;
+    const LEFT_X = 24;
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#000000';
+    ctx.textBaseline = 'top';
+
+    // 第 1 行：店名
+    ctx.font = selectedFont.titleFont;
+    ctx.fillText(SHOP_NAME, LEFT_X, 10);
+
+    // 第 2 行：品項名稱
+    ctx.font = selectedFont.bodyFont;
+    ctx.fillText(item.name, LEFT_X, 54);
+
+    // 第 3 行：冷/熱 + 客製化 + LineID
+    const customLine = `${item.temp} ${item.flavor}`;
+    ctx.font = 'bold 17px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+    ctx.fillText(customLine, LEFT_X, 86);
+    const cWidth = ctx.measureText(customLine).width;
+    let rightX = LEFT_X + cWidth + 5;
+    if (item.temp === '熱') {
+      drawSteamIcon(ctx, rightX, 87);
+      rightX += 16;
+    }
+    ctx.font = 'bold 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText(LINE_ID, rightX, 89);
+
+    // 第 4 行：金額與張數提示
+    ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText(`$ ${item.unitPrice}.00   ${indexLabel}`, LEFT_X, 118);
+
+    // 第 5 行：日期時間
+    ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText(formatNow(), LEFT_X, 148);
+  }
+
+  function refreshLivePreview() {
+    const canvas = document.getElementById('livePreview');
+    const ctx = canvas.getContext('2d');
+
+    if (printQueue.length > 0) {
+      paintStickerToContext(ctx, printQueue[0], `(1/${printQueue.length})`);
+      return;
+    }
+
+    const previewItem = {
+      name: selectedDrink.name,
+      temp: selectedTemp,
+      flavor: selectedFlavor.label,
+      unitPrice: selectedDrink.basePrice + selectedFlavor.extra
+    };
+    paintStickerToContext(ctx, previewItem, `(1/${currentQty})`);
+  }
+
+  function renderFonts() {
+    const box = document.getElementById('fontArea');
+    box.innerHTML = FONT_STYLES.map(f => `
+      <button type="button" class="opt-btn ${selectedFont.id === f.id ? 'active' : ''}" onclick="pickFont('${f.id}')">${f.label}</button>
+    `).join('');
+  }
+
+  function pickFont(id) {
+    selectedFont = FONT_STYLES.find(f => f.id === id) || FONT_STYLES[0];
+    renderFonts();
+    refreshLivePreview();
+    log(`已切換店名字型為：${selectedFont.label}`);
+  }
+
   function renderMenu() {
     const box = document.getElementById('menuButtons');
     box.innerHTML = MENU.map(item => {
       const active = selectedDrink && selectedDrink.id === item.id;
       return `
-        <button class="drink-btn ${active ? 'selected' : ''}" onclick="pickDrink('${item.id}')">
+        <button type="button" class="drink-btn ${active ? 'selected' : ''}" onclick="pickDrink('${item.id}')">
           <span>${item.name}</span>
           <span>$${item.basePrice}</span>
         </button>
@@ -231,14 +442,13 @@
     selectedDrink = MENU.find(x => x.id === id);
     selectedTemp = selectedDrink.temps[0];
     selectedFlavor = selectedDrink.flavors[0];
-
+    currentQty = 1;
     renderMenu();
     renderTempButtons();
     renderFlavorButtons();
-
+    updateSingleCalc();
+    refreshLivePreview();
     document.getElementById('customArea').style.display = 'block';
-    document.getElementById('checkoutArea').style.display = 'block';
-    updateSummary();
   }
 
   function renderTempButtons() {
@@ -251,7 +461,7 @@
   function pickTemp(t) {
     selectedTemp = t;
     renderTempButtons();
-    updateSummary();
+    refreshLivePreview();
   }
 
   function renderFlavorButtons() {
@@ -266,44 +476,67 @@
   function pickFlavor(idx) {
     selectedFlavor = selectedDrink.flavors[idx];
     renderFlavorButtons();
-    updateSummary();
+    updateSingleCalc();
+    refreshLivePreview();
   }
 
-  function getTotalPrice() {
-    if (!selectedDrink) return 0;
-    return selectedDrink.basePrice + (selectedFlavor ? selectedFlavor.extra : 0);
+  function changeQty(delta) {
+    currentQty = Math.max(1, currentQty + delta);
+    updateSingleCalc();
+    refreshLivePreview();
   }
 
-  function updateSummary() {
-    if (!selectedDrink) return;
-    const total = getTotalPrice();
-    document.getElementById('sumText').textContent =
-      `${selectedDrink.name} ｜ ${selectedTemp} ｜ ${selectedFlavor.label}`;
-    document.getElementById('sumPrice').textContent = `$${total}`;
+  function updateSingleCalc() {
+    document.getElementById('qtyVal').textContent = currentQty;
+    const unit = selectedDrink.basePrice + (selectedFlavor ? selectedFlavor.extra : 0);
+    document.getElementById('singleCalc').textContent = `$${unit * currentQty}`;
   }
 
-  function formatNow() {
-    const d = new Date();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    const hh = String(d.getHours()).padStart(2, '0');
-    const min = String(d.getMinutes()).padStart(2, '0');
-    return `${mm}/${dd} ${hh}:${min}`;
-  }
-
-  function drawSteamIcon(ctx, x, y) {
-    ctx.save();
-    ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 2; i++) {
-      const ox = x + i * 7;
-      ctx.beginPath();
-      ctx.moveTo(ox + 2, y + 16);
-      ctx.bezierCurveTo(ox - 2, y + 11, ox + 5, y + 7, ox + 1, y + 2);
-      ctx.stroke();
+  function addItemToQueue() {
+    const unitPrice = selectedDrink.basePrice + (selectedFlavor ? selectedFlavor.extra : 0);
+    for (let i = 0; i < currentQty; i++) {
+      printQueue.push({
+        name: selectedDrink.name,
+        temp: selectedTemp,
+        flavor: selectedFlavor.label,
+        unitPrice
+      });
     }
-    ctx.restore();
+    log(`已加入 ${currentQty} 張「${selectedDrink.name}」至出單清單`);
+    currentQty = 1;
+    updateSingleCalc();
+    renderQueue();
+    refreshLivePreview();
+  }
+
+  function removeQueueItem(idx) {
+    printQueue.splice(idx, 1);
+    renderQueue();
+    refreshLivePreview();
+  }
+
+  function renderQueue() {
+    const listBox = document.getElementById('queueList');
+    const totalCount = printQueue.length;
+    const totalMoney = printQueue.reduce((s, x) => s + x.unitPrice, 0);
+
+    document.getElementById('totalStickerCount').textContent = totalCount;
+    document.getElementById('sumCount').textContent = totalCount;
+    document.getElementById('sumTotal').textContent = `$${totalMoney}`;
+
+    if (!totalCount) {
+      listBox.innerHTML = '<div style="color:#64748b;">尚未加入任何貼紙</div>';
+      return;
+    }
+
+    listBox.innerHTML = printQueue.map((item, i) => `
+      <div class="cart-row">
+        <div>
+          <strong>#${i + 1} ${item.name}</strong>（${item.temp}／${item.flavor}）— <strong>$${item.unitPrice}</strong>
+        </div>
+        <button type="button" class="del-btn" onclick="removeQueueItem(${i})">移除</button>
+      </div>
+    `).join('');
   }
 
   async function connectPrinter() {
@@ -373,53 +606,13 @@
     }
   }
 
-  async function printOrderSticker() {
-    if (!selectedDrink) return;
-    if (!writeCharacteristic) {
-      alert('請先按上方「1. 連線 XP-246B 藍牙貼紙機」');
-      return;
-    }
-
-    const total = getTotalPrice();
+  async function buildAndPrintOne(item, indexLabel) {
     const W = 320, H = 240;
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#000000';
-    ctx.textBaseline = 'top';
-
-    // 第 1 行：店名
-    ctx.font = '900 38px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
-    ctx.fillText(SHOP_NAME, 8, 6);
-
-    // 第 2 行：品項名稱
-    ctx.font = 'bold 22px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
-    ctx.fillText(selectedDrink.name, 8, 56);
-
-    // 第 3 行：冷/熱 + 客製化 + LineID
-    const customLine = `${selectedTemp} ${selectedFlavor.label}`;
-    ctx.font = 'bold 19px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
-    ctx.fillText(customLine, 8, 90);
-    const cWidth = ctx.measureText(customLine).width;
-    let rightX = 8 + cWidth + 6;
-    if (selectedTemp === '熱') {
-      drawSteamIcon(ctx, rightX, 91);
-      rightX += 18;
-    }
-    ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText(LINE_ID, rightX, 93);
-
-    // 第 4 行：金額
-    ctx.font = 'bold 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText(`$ ${total}.00`, 8, 126);
-
-    // 第 5 行：日期時間
-    ctx.font = 'bold 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText(formatNow(), 8, 158);
+    paintStickerToContext(ctx, item, indexLabel);
 
     const imgData = ctx.getImageData(0, 0, W, H).data;
     const widthBytes = W / 8;
@@ -445,12 +638,46 @@
     payload.set(bitmapBytes, header.length);
     payload.set(footer, header.length + bitmapBytes.length);
 
-    log(`列印中：${selectedDrink.name} (${selectedTemp} / ${selectedFlavor.label}) $${total}`);
     await sendBytes(payload);
-    log('✅ 貼紙已送出列印！');
   }
 
-  renderMenu();
-</script>
-</body>
-</html>
+  async function printAllQueue() {
+    if (isPrinting) return;
+    if (!printQueue.length) {
+      alert('請先點選品項並加入出單清單');
+      return;
+    }
+    if (!writeCharacteristic) {
+      alert('請先按上方「1. 連線 XP-246B 藍牙貼紙機」');
+      return;
+    }
+
+    isPrinting = true;
+    const btn = document.getElementById('btnPrintAll');
+    btn.disabled = true;
+
+    const batch = [...printQueue];
+    printQueue = [];
+    renderQueue();
+    refreshLivePreview();
+
+    try {
+      for (let i = 0; i < batch.length; i++) {
+        const label = `(${i + 1}/${batch.length})`;
+        log(`正在列印第 ${i + 1} / ${batch.length} 張：${batch[i].name}`);
+        await buildAndPrintOne(batch[i], label);
+        if (i < batch.length - 1) {
+          await new Promise(r => setTimeout(r, 800));
+        }
+      }
+      log(`✅ 全部 ${batch.length} 張貼紙已自動列印完成！`);
+    } catch (e) {
+      log('連續列印中斷：' + e.message);
+    } finally {
+      isPrinting = false;
+      btn.disabled = false;
+    }
+  }
+
+  renderFonts();
+  renderMenu
