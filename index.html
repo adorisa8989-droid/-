@@ -229,7 +229,7 @@
 (function() {
   // 進入點餐系統密碼與後台管理密碼（可自行修改）
   const POS_ACCESS_PIN = '8888';
-  const ADMIN_PIN = '123498';
+  const ADMIN_PIN = '1234';
   const SHEET_API_URL = '請貼上你的_APPS_SCRIPT_網址';
 
   const LOGO_SRC = './logo.png';
@@ -528,3 +528,177 @@
     if (cBtn) {
       activeCat = cBtn.dataset.cat;
       const list = activeCat === '全部' ? MENU : MENU.filter(m => m.cat === activeCat);
+      if (list.length && !list.some(m => m.id === drink.id)) {
+        drink = list[0];
+        temp = drink.temps[0];
+        flavor = drink.flavors[0];
+        qty = 1;
+      }
+      renderUI();
+      return;
+    }
+
+    const dBtn = e.target.closest('[data-drink]');
+    if (dBtn) {
+      drink = MENU.find(x => x.id === dBtn.dataset.drink) || MENU[0];
+      temp = drink.temps[0];
+      flavor = drink.flavors[0];
+      qty = 1;
+      renderUI();
+      return;
+    }
+
+    const tBtn = e.target.closest('[data-temp]');
+    if (tBtn) { temp = tBtn.dataset.temp; renderUI(); return; }
+
+    const flBtn = e.target.closest('[data-flavor]');
+    if (flBtn) { flavor = drink.flavors[Number(flBtn.dataset.flavor)] || drink.flavors[0]; renderUI(); return; }
+
+    const delBtn = e.target.closest('[data-del]');
+    if (delBtn) { queue.splice(Number(delBtn.dataset.del), 1); renderUI(); return; }
+
+    const matBtn = e.target.closest('[data-toggle-mat]');
+    if (matBtn) {
+      if (!ensureUnlocked()) return;
+      if (!SHEET_API_URL || SHEET_API_URL.startsWith('請貼上')) {
+        alert('請先設定 SHEET_API_URL');
+        return;
+      }
+      const matName = matBtn.dataset.toggleMat;
+      try {
+        const res = await fetch(`${SHEET_API_URL}?action=toggleOutOfStock&mat=${encodeURIComponent(matName)}&pin=${encodeURIComponent(ADMIN_PIN)}`);
+        const j = await res.json();
+        if (j.ok) {
+          log(`原料「${matName}」狀態已切換為：${j.status}`);
+          await fetchSheetSummary();
+        } else {
+          alert(j.error || '更新失敗');
+        }
+      } catch (err) {
+        log('切換原料狀態失敗：' + err.message);
+      }
+    }
+  });
+
+  document.getElementById('btnMinus').onclick = () => { qty = Math.max(1, qty - 1); renderUI(); };
+  document.getElementById('btnPlus').onclick = () => { qty += 1; renderUI(); };
+
+  document.getElementById('btnAdd').onclick = () => {
+    const unitPrice = drink.price + flavor.extra;
+    for (let i = 0; i < qty; i++) {
+      queue.push({ name: drink.name, temp, flavor: flavor.label, unitPrice });
+    }
+    log(`加入 ${qty} 張「${drink.name}/自取」`);
+    qty = 1;
+    renderUI();
+  };
+
+  async function setupGATT() {
+    const server = await btDevice.gatt.connect();
+    const services = await server.getPrimaryServices();
+    for (const s of services) {
+      const chars = await s.getCharacteristics();
+      for (const c of chars) {
+        if (c.properties.write || c.properties.writeWithoutResponse) {
+          btChar = c;
+          const tag = document.getElementById('btTag');
+          tag.className = 'tag on';
+          tag.textContent = '印表機已連線';
+          log('已連線：' + (btDevice.name || 'XP-246B'));
+          return;
+        }
+      }
+    }
+    throw new Error('找不到可寫入通道');
+  }
+
+  document.getElementById('btnConnect').onclick = async () => {
+    if (!navigator.bluetooth) {
+      alert('請在 Android 用 Chrome，或在 iPhone 用 Bluefy 開啟此網頁。');
+      return;
+    }
+    try {
+      btDevice = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES });
+      btDevice.addEventListener('gattserverdisconnected', () => {
+        btChar = null;
+        const tag = document.getElementById('btTag');
+        tag.className = 'tag off';
+        tag.textContent = '印表機斷線';
+        log('藍牙斷線，2 秒後重連...');
+        setTimeout(async () => {
+          if (btDevice && !btDevice.gatt.connected) {
+            try { await setupGATT(); log('自動重連成功'); } catch (err) { log('重連失敗：' + err.message); }
+          }
+        }, 2000);
+      });
+      await setupGATT();
+    } catch (err) {
+      log('連線取消或失敗：' + err.message);
+    }
+  };
+
+  async function sendBytes(bytes) {
+    for (let i = 0; i < bytes.length; i += 20) {
+      const chunk = bytes.slice(i, i + 20);
+      if (btChar.properties.writeWithoutResponse) await btChar.writeValueWithoutResponse(chunk);
+      else await btChar.writeValue(chunk);
+      await new Promise(r => setTimeout(r, 15));
+    }
+  }
+
+  async function printOne(item, label) {
+    const W = 320, H = 240;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    renderSticker(c.getContext('2d'), item, label);
+    const data = c.getContext('2d').getImageData(0, 0, W, H).data;
+    const wb = W / 8;
+    const bmp = new Uint8Array(wb * H);
+    for (let y = 0; y < H; y++) {
+      for (let xb = 0; xb < wb; xb++) {
+        let b = 0;
+        for (let bit = 0; bit < 8; bit++) {
+          const idx = (y * W + xb * 8 + bit) * 4;
+          const lum = data[idx + 3] < 128 ? 255 : (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]);
+          if (lum >= 160) b |= (1 << (7 - bit));
+        }
+        bmp[y * wb + xb] = b;
+      }
+    }
+    const enc = new TextEncoder();
+    const head = enc.encode(`SIZE 40 mm, 30 mm\r\nGAP 2 mm, 0 mm\r\nDIRECTION 1\r\nCLS\r\nBITMAP 0,0,${wb},${H},0,`);
+    const foot = enc.encode('\r\nPRINT 1,1\r\n');
+    const out = new Uint8Array(head.length + bmp.length + foot.length);
+    out.set(head, 0); out.set(bmp, head.length); out.set(foot, head.length + bmp.length);
+    await sendBytes(out);
+  }
+
+  document.getElementById('btnPrint').onclick = async () => {
+    if (busy) return;
+    if (!queue.length) { alert('請先加入貼紙到清單'); return; }
+    if (!btChar) { alert('請先按「1. 連線 XP-246B 藍牙」'); return; }
+    busy = true;
+    const batch = [...queue];
+    queue = [];
+    renderUI();
+    try {
+      for (let i = 0; i < batch.length; i++) {
+        log(`列印中 (${i + 1}/${batch.length}) ${batch[i].name}/自取`);
+        await printOne(batch[i], `(${i + 1}/${batch.length})`);
+        if (i < batch.length - 1) await new Promise(r => setTimeout(r, 800));
+      }
+      log('✅ 全部列印完成');
+      await pushOrderToSheet(batch);
+    } catch (err) {
+      log('列印中斷：' + err.message);
+    } finally {
+      busy = false;
+    }
+  };
+
+  renderUI();
+  syncGateView();
+})();
+</script>
+</body>
+</html>
